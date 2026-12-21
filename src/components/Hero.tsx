@@ -61,14 +61,17 @@ export function Hero() {
         <div>
           {/* avatar + selo */}
           <div className="sobe-suave flex items-center gap-3">
-            <Image
-              src={profissional.foto}
-              alt=""
-              width={56}
-              height={56}
-              priority
-              className="h-14 w-14 shrink-0 rounded-full border-2 border-papel object-cover shadow-[0_4px_14px_-6px_rgba(43,26,28,0.5)]"
-            />
+            {/* avatar aproximado no rosto */}
+            <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-papel bg-papel shadow-[0_4px_14px_-6px_rgba(43,26,28,0.5)]">
+              <Image
+                src={profissional.foto}
+                alt=""
+                fill
+                sizes="240px"
+                priority
+                className="origin-[52%_20%] scale-[2.1] object-cover object-top"
+              />
+            </span>
             <div className="min-w-0">
               <p className="truncate text-[14px] font-semibold text-tinta">{hero.avatarLegenda}</p>
               <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-verde-claro px-2.5 py-0.5 text-[12.5px] font-semibold text-verde">

@@ -205,7 +205,7 @@ export function LeadForm({ className = "" }: { className?: string }) {
         <button type="submit" className="btn-primario min-h-[56px] w-full px-5 text-[16px] sm:text-[17px]" disabled={ocupado}>
           {ocupado ? site.form.enviando : site.form.botao}
           {!ocupado && (
-            <span className="seta" aria-hidden="true">
+            <span className="seta hidden sm:inline-block" aria-hidden="true">
               →
             </span>
           )}

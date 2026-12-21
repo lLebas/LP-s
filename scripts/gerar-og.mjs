@@ -7,6 +7,7 @@ const pasta = path.resolve("public/images");
 const L = 1200;
 const A = 630;
 const FOTO_L = 470;
+const X = FOTO_L + 54;
 
 const foto = await sharp(path.join(pasta, "dra-beatriz.jpg"))
   .resize(FOTO_L, A, { fit: "cover", position: "north" })
@@ -15,10 +16,10 @@ const foto = await sharp(path.join(pasta, "dra-beatriz.jpg"))
 const texto = `<svg xmlns="http://www.w3.org/2000/svg" width="${L}" height="${A}">
   <rect width="100%" height="100%" fill="#6B1F2E"/>
   <rect x="${FOTO_L}" y="0" width="${L - FOTO_L}" height="${A}" fill="#6B1F2E"/>
-  <text x="${FOTO_L + 70}" y="200" font-family="Georgia, serif" font-size="30" fill="#E9B8BC" letter-spacing="3">CRBM-DF 18601 · ASA SUL, BRASÍLIA</text>
-  <text x="${FOTO_L + 70}" y="290" font-family="Georgia, serif" font-weight="bold" font-size="66" fill="#FDF6EC">Dra. Beatriz Fonseca</text>
-  <text x="${FOTO_L + 70}" y="345" font-family="Arial, sans-serif" font-size="30" fill="#FDF6EC" fill-opacity=".85">Biomédica Esteta</text>
-  <text x="${FOTO_L + 70}" y="450" font-family="Georgia, serif" font-style="italic" font-size="46" fill="#FDF6EC">Pele saudável, resultado natural.</text>
+  <text x="${X}" y="200" font-family="Georgia, serif" font-size="24" fill="#E9B8BC" letter-spacing="2.5">CRBM-DF 18601 · ASA SUL, BRASÍLIA</text>
+  <text x="${X}" y="290" font-family="Georgia, serif" font-weight="bold" font-size="54" fill="#FDF6EC">Dra. Beatriz Fonseca</text>
+  <text x="${X}" y="345" font-family="Arial, sans-serif" font-size="28" fill="#FDF6EC" fill-opacity=".85">Biomédica Esteta</text>
+  <text x="${X}" y="450" font-family="Georgia, serif" font-style="italic" font-size="38" fill="#FDF6EC">Pele saudável, resultado natural.</text>
   <rect x="${FOTO_L}" y="0" width="6" height="${A}" fill="#E9B8BC"/>
 </svg>`;
 
