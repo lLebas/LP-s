@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { site } from "@/content/site";
 import { linkWhatsapp } from "@/lib/format";
 import { ID_FORM, useIrParaFormulario } from "@/lib/irParaFormulario";
@@ -10,7 +10,7 @@ import { IconeWhats } from "@/components/LeadForm";
  * Botões flutuantes (Agendar + WhatsApp). Só aparecem depois que o formulário do topo
  * saiu da tela, pra nunca cobrir o botão do form.
  */
-export function Flutuantes() {
+export const Flutuantes = memo(function Flutuantes() {
   const [visivel, setVisivel] = useState(false);
   const ir = useIrParaFormulario();
 
@@ -54,4 +54,4 @@ export function Flutuantes() {
       </a>
     </div>
   );
-}
+});

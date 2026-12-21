@@ -37,6 +37,8 @@ UTMs, `fbclid` e `gclid` ficam no `sessionStorage` e aparecem como "Origem" nas 
 |---|---|
 | **Todo o texto do site** (hero, seções, CTAs, FAQ, contatos, endereço, SEO, procedimentos) | `src/content/site.ts` |
 | Fotos da galeria (título, legenda, foto) | `src/content/galeria.ts` |
+| Depoimentos em vídeo (Reels 9:16) e os 3 depoimentos em texto | `src/content/depoimentos.ts` |
+| Formação e certificados (bloco do "Sobre", só aparece com itens) | `src/content/certificados.ts` |
 | Mostrar o valor da avaliação ("R$ 37 · 100% abatido…") | `site.avaliacao.mostrarValor` em `src/content/site.ts` |
 | Dias, horários, duração, antecedência, feriados bloqueados | `src/content/agenda.ts` |
 | Perguntas da ficha e textos de `/agendamento` | `src/content/ficha.ts` |
@@ -53,19 +55,40 @@ UTMs, `fbclid` e `gclid` ficam no `sessionStorage` e aparecem como "Origem" nas 
 |---|---|---|
 | `faixa.jpg` | faixa com "cuidar da pele é cuidar de você" (com parallax) | horizontal, ~1920×1000 |
 | `dra-beatriz.jpg` | Sobre (arco), avatar do hero e OG image | vertical 4:5, rosto no terço de cima |
-| `clinica-1.jpg` … `clinica-6.jpg` | galeria em colunas | vertical 3:4 |
+| `clinica-1.jpg` … `clinica-6.jpg` | galeria (colunas no desktop, carrossel no celular) | vertical 3:4 |
+| `dep-1.jpg` … | capa dos vídeos de depoimento | vertical 9:16 |
+| `cert-*.jpg` (opcional) | foto do certificado, abre ampliada | qualquer |
 | `og.jpg` | compartilhamento (gerada pelo `npm run og`) | 1200×630 |
 
-- `npm run placeholders` recria os placeholders que faltarem (`-- --forcar` sobrescreve todos).
+- `npm run placeholders` recria as imagens provisórias que faltarem (só um degradê da paleta, sem texto). `-- --forcar` sobrescreve as provisórias; nunca mexe em `dra-beatriz.jpg` nem em `og.jpg`.
+
+### Depoimentos em vídeo
+
+Coloque o vídeo em `public/videos/dep-1.mp4` (vertical 9:16, MP4 H.264, de preferência < 15 MB) e a capa em `public/images/dep-1.jpg`. A lista está em `src/content/depoimentos.ts`. Enquanto o arquivo não existir, o card aparece como degradê com o play desativado (a checagem é feita no build: depois de subir os arquivos, faça um novo deploy). Os vídeos usam `preload="none"` (nada é baixado antes do clique), tocam inline com som e controles, e só um toca por vez.
+
+Os 3 depoimentos em texto ficam no mesmo arquivo; com `texto: ""` o card aparece em modo "esqueleto" (linhas suaves, sem texto). Use só depoimentos com autorização por escrito.
+
+### Certificados
+
+Adicione itens em `src/content/certificados.ts` (`{ titulo, instituicao, ano, imagem? }`). Com a lista vazia o bloco "Formação e certificados" não aparece. Com `imagem`, o card abre a foto ampliada num modal.
 - **Trocou a foto da Dra.? Rode `npm run og`** para regenerar a `og.jpg` com a foto nova.
 
 ### Efeitos
 
-Os três rodam dentro da própria seção (nada de `position: fixed` na página), pausam o `requestAnimationFrame` fora da tela (IntersectionObserver), usam DPR máximo 1.5 no celular, nunca bloqueiam o scroll e têm fallback estático sem WebGL ou com `prefers-reduced-motion`.
+Os três rodam dentro da própria seção (nada de `position: fixed` na página), nunca bloqueiam o scroll e têm fallback estático sem WebGL, com `prefers-reduced-motion` ou em aparelho modesto (`hardwareConcurrency ≤ 4` ou `deviceMemory ≤ 4`).
 
-- **Borda orgânica** (`BordaOrganica.tsx` + `FaixaFoto.tsx`): shader WebGL no topo da seção verde do Regenera; a borda sobe "comendo" a foto com a cor verde. Progresso pelo `getBoundingClientRect` da seção. Fallback: onda SVG.
-- **Colunas opostas** (`ColunasOpostas.tsx`): 3 colunas no desktop e 2 no celular, guiadas pelo scroll da página com inércia, com "Beatriz Fonseca" gigante cortado em cima e embaixo. Clique abre a ficha da foto (fecha com ← ou Esc).
-- **Pôster de pano** (`PosterPano.tsx`, adaptado de `referencias/poster-de-pano.html`): cartaz de tecido 13x19; clique amassa, cresce e abre o mapa (`MapaModal.tsx`).
+- **Borda orgânica** (`BordaOrganica.tsx` + `FaixaFoto.tsx`): shader WebGL no topo da seção verde do Regenera; a borda sobe "comendo" a foto com a cor verde. Fallback: onda SVG (`BordaEstatica.tsx`).
+- **Colunas opostas** (`ColunasOpostas.tsx`, desktop ≥768px): colunas alternadas sobem e descem com CSS scroll-driven animation (`animation-timeline: view()`); sem suporte, rAF com lerp só no transform. No celular a galeria vira carrossel (`galeria/GaleriaCarrossel.tsx`). Clique abre a foto (`galeria/FichaFoto.tsx`): ← → ou arrastar pro lado troca, arrastar pra baixo ou Esc fecha.
+- **Pôster de pano** (`PosterPano.tsx`, adaptado de `referencias/poster-de-pano.html`): cartaz de tecido (13×19 no desktop, 11×16 no celular); clique amassa, cresce e abre o mapa (`MapaModal.tsx`).
+
+### Performance (regras do projeto)
+
+- Efeitos pesados entram com `next/dynamic` (`ssr: false`) e só montam quando a seção chega a 1 tela de distância (`efeitos/Lazy.tsx` + `Perto.tsx`).
+- Um único listener de scroll para a página (`src/lib/scroll.ts`); posições medidas só em `ResizeObserver`, nunca dentro de loop.
+- rAF só com a seção na tela e a aba visível (`criarLoop` em `src/lib/efeitos.ts`); render no máximo a 60fps; nada de `setState` por frame.
+- WebGL: um contexto por efeito, criado uma vez, shaders compilados em paralelo (`KHR_parallel_shader_compile`), DPR máx. 1.5 (1 no celular).
+- Pôster: física a 30fps, render a 60 (interpolado), 2 iterações de constraint, e a simulação dorme quando o pano para.
+- Sem `backdrop-filter`, sem `filter: drop-shadow` em canvas, sem `box-shadow` animado (sombras prontas; anima só opacity/transform).
 
 ### Ficha: tipos de pergunta
 
@@ -147,20 +170,24 @@ src/
     agendamento/page.tsx   ficha em etapas + dia/horário (noindex)
     api/horarios|lead|agendar/route.ts
   components/              seções, LeadForm, BotaoAgendar, Transicao, MapaModal
-    efeitos/               BordaOrganica, FaixaFoto, ColunasOpostas, PosterPano
+    efeitos/               BordaOrganica, FaixaFoto, ColunasOpostas, PosterPano, Lazy/Perto (carregamento sob demanda)
+    galeria/               GaleriaCliente, GaleriaCarrossel (celular), FichaFoto (foto aberta)
+    depoimentos/           CarrosselVideos
+    sobre/                 Certificados
     agendamento/           EscolhaHorario, CampoFicha
-  content/                 site.ts · galeria.ts · agenda.ts · ficha.ts  ← editar aqui
+  content/                 site.ts · galeria.ts · depoimentos.ts · certificados.ts · agenda.ts · ficha.ts  ← editar aqui
   lib/
     agenda.ts              slotsDoDia, proximosDias, inicioISO/fimISO, rotuloDia, rotuloCompleto
     google.ts              OAuth (refresh token) · ocupados · criarEvento
     irParaFormulario.ts    transição de ondas até o form (useIrParaFormulario)
-    efeitos.ts             rAF só na tela, DPR, detecção de WebGL
+    efeitos.ts             loop rAF (pausa fora da tela/aba), DPR, WebGL, aparelho fraco
+    scroll.ts              listener de scroll único + medição por ResizeObserver
     evolution.ts           sendText / sendMedia (só loga sem env)
     pdf.ts                 ficha em PDF (pdf-lib)
     schemas.ts             validações zod (cliente e servidor)
     tracking.ts            UTMs, sessionStorage, Pixel/GA
 scripts/
-  gerar-placeholders.mjs   imagens "Trocar: …"
+  gerar-placeholders.mjs   imagens provisórias (degradê da paleta, sem texto)
   gerar-og.mjs             og.jpg a partir da foto da Dra.
   mock-evolution.mjs       mock local da Evolution API
 ```

@@ -71,7 +71,7 @@ function criarCamadas(altura: number, onda: number) {
       width: "100%",
       height: `${altura + onda * 2}px`,
       transform: `translate3d(0, ${altura}px, 0)`,
-      willChange: "transform",
+      willChange: "transform", // só enquanto a animação existe: a camada é removida no fim
     });
     const svg = (virado: boolean) =>
       `<svg viewBox="0 0 1440 140" preserveAspectRatio="none" style="display:block;width:100%;height:${onda}px;${
@@ -148,6 +148,8 @@ export async function irParaFormulario(procedimento?: string) {
   if (rodando) return;
   rodando = true;
   try {
+    // deixa o navegador pintar o clique antes de montar as camadas (INP baixo)
+    await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     await animarTransicao(() => rolarSemAnimacao(topoDoForm(form)));
   } finally {
     rodando = false;

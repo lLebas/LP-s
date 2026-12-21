@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { site } from "@/content/site";
 import { BotaoAgendar } from "@/components/BotaoAgendar";
+import { certificados } from "@/content/certificados";
+import { Certificados } from "@/components/sobre/Certificados";
 
 export function Sobre() {
   const { sobre, profissional, ctas } = site;
@@ -16,12 +18,9 @@ export function Sobre() {
               alt={sobre.alt}
               fill
               sizes="(min-width: 1024px) 460px, 90vw"
-              className="object-cover object-top"
+              className="object-cover object-[center_20%]"
             />
           </div>
-          <p className="absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-creme-300 bg-papel px-5 py-2 text-[14px] font-semibold tracking-wide text-vinho shadow-[0_10px_24px_-12px_rgba(0,0,0,0.5)]">
-            {profissional.registro}
-          </p>
         </div>
 
         <div className="reveal">
@@ -35,9 +34,10 @@ export function Sobre() {
           <div className="mt-8 border-t border-creme/20 pt-6">
             <p className="font-serif text-[40px] font-semibold italic leading-none text-rose">{sobre.assinatura}</p>
             <p className="mt-2 text-[14px] text-creme/80">
-              {profissional.titulo} · {profissional.registro} · {profissional.formacao}
+              {profissional.titulo} · {profissional.formacao}
             </p>
           </div>
+          {certificados.length > 0 && <Certificados itens={certificados} />}
           <BotaoAgendar variante="claro" className="mt-8">
             {ctas.sobre}
           </BotaoAgendar>

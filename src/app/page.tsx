@@ -35,7 +35,6 @@ function JsonLd() {
         streetAddress: `${endereco.predio}, ${endereco.rua}`,
         addressLocality: endereco.cidade,
         addressRegion: endereco.uf,
-        postalCode: endereco.cep,
         addressCountry: "BR",
       },
       hasMap: endereco.mapsLink,
@@ -72,8 +71,8 @@ function JsonLd() {
 
 /**
  * Ritmo de cores:
- * creme → foto (borda orgânica) → VERDE → VINHO → creme → VERDE → VINHO-ESCURO
- * → creme → creme-200 → VERDE → VINHO → footer vinho-escuro.
+ * creme → foto (borda orgânica) → VERDE → VINHO → creme → VERDE (sobre) → VINHO-ESCURO (galeria)
+ * → VERDE (depoimentos) → CREME (dúvidas) → VERDE (localização) → VINHO (cta) → footer vinho-escuro.
  * Entre seções: onda SVG ou degradê de 120px, nunca corte seco.
  */
 export default function Home() {
@@ -93,11 +92,11 @@ export default function Home() {
         <Sobre />
         <Transicao de={COR.verde} para={COR.vinhoEscuro} tipo="degrade" />
         <Galeria />
-        <Transicao de={COR.vinhoEscuro} para={COR.creme} variacao={0} espelhar />
+        <Transicao de={COR.vinhoEscuro} para={COR.verde} tipo="degrade" />
         <Depoimentos />
-        <Transicao de={COR.creme} para={COR.creme200} tipo="degrade" />
+        <Transicao de={COR.verde} para={COR.creme} variacao={0} espelhar />
         <Faq />
-        <Transicao de={COR.creme200} para={COR.verde} variacao={1} espelhar />
+        <Transicao de={COR.creme} para={COR.verde} variacao={1} espelhar />
         <Localizacao />
         <Transicao de={COR.verde} para={COR.vinho} variacao={2} />
         <CtaFinal />

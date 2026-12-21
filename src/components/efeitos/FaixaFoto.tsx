@@ -1,33 +1,34 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect } from "react";
 import Image from "next/image";
 import { site } from "@/content/site";
-import { limitar, loopVisivel, reduzMovimento } from "@/lib/efeitos";
+import { limitar, reduzMovimento } from "@/lib/efeitos";
+import { ouvirScroll, usePosicao } from "@/lib/scroll";
 
 /**
- * Faixa de foto com parallax. A borda orgânica que "come" a foto é desenhada
- * pelo <BordaOrganica/>, que mora no topo da seção verde logo abaixo.
+ * Faixa de foto com parallax (só transform, no listener de scroll compartilhado).
+ * A borda orgânica que "come" a foto mora no topo da seção verde logo abaixo.
  */
-export function FaixaFoto() {
-  const secao = useRef<HTMLElement>(null);
-  const foto = useRef<HTMLDivElement>(null);
+export const FaixaFoto = memo(function FaixaFoto() {
+  const { ref: secao, pos } = usePosicao<HTMLElement>();
+  const fotoId = "faixa-foto";
 
   useEffect(() => {
-    const el = secao.current;
-    const img = foto.current;
-    if (!el || !img || reduzMovimento()) return;
+    if (reduzMovimento()) return;
+    const img = document.getElementById(fotoId);
+    if (!img) return;
     let ultimo = Number.NaN;
-    return loopVisivel(el, () => {
-      const r = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      // -1 quando entra por baixo, +1 quando sai por cima
-      const t = limitar((vh - r.top) / (vh + r.height), 0, 1) * 2 - 1;
-      if (Math.abs(t - ultimo) < 0.0005) return;
+    return ouvirScroll((y, vh) => {
+      const { topo, altura } = pos.current;
+      const top = topo - y;
+      if (top > vh || top + altura < 0) return; // fora da tela
+      const t = limitar((vh - top) / (vh + altura)) * 2 - 1;
+      if (Math.abs(t - ultimo) < 0.001) return;
       ultimo = t;
-      img.style.transform = `translate3d(0, ${(t * 12).toFixed(3)}%, 0) scale(1.18)`;
+      img.style.transform = `translate3d(0, ${(t * 12).toFixed(2)}%, 0) scale(1.18)`;
     });
-  }, []);
+  }, [pos]);
 
   return (
     <section
@@ -35,7 +36,7 @@ export function FaixaFoto() {
       aria-label={site.faixa.frase}
       className="relative h-[86vh] min-h-[480px] overflow-hidden bg-verde lg:h-[100vh]"
     >
-      <div ref={foto} className="absolute inset-0 will-change-transform" style={{ transform: "scale(1.18)" }}>
+      <div id={fotoId} className="absolute inset-0" style={{ transform: "scale(1.18)" }}>
         <Image src={site.faixa.imagem} alt={site.faixa.alt} fill sizes="100vw" className="object-cover" />
       </div>
       <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-tinta/45 via-tinta/10 to-transparent" />
@@ -51,10 +52,10 @@ export function FaixaFoto() {
       </svg>
 
       <div className="absolute inset-x-0 top-[22%] z-10 px-6 text-center">
-        <p className="font-serif text-[40px] font-medium italic leading-tight text-creme drop-shadow-[0_2px_18px_rgba(43,26,28,0.45)] sm:text-6xl lg:text-[84px]">
+        <p className="frase-faixa font-serif text-[40px] font-medium italic leading-tight text-creme [text-shadow:0_2px_18px_rgba(43,26,28,0.45)] sm:text-6xl lg:text-[84px]">
           {site.faixa.frase}
         </p>
       </div>
     </section>
   );
-}
+});

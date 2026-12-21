@@ -42,7 +42,6 @@ export const site = {
     rua: "SGAS 910, Asa Sul",
     cidade: "Brasília",
     uf: "DF",
-    cep: "70390-100",
     observacao: "Atendimento presencial com agendamento exclusivo",
     mapsEmbed: "https://www.google.com/maps?q=Mix+Park+Sul+SGAS+910+Asa+Sul+Brasilia&output=embed",
     mapsLink: "https://www.google.com/maps/search/?api=1&query=Mix+Park+Sul+SGAS+910+Asa+Sul+Brasilia",
@@ -86,7 +85,7 @@ export const site = {
   },
 
   hero: {
-    selo: "CRBM-DF 18601 · Asa Sul, Brasília",
+    local: "Asa Sul, Brasília",
     avatarLegenda: "Dra. Beatriz Fonseca · Biomédica Esteta",
     tituloLinha1: "Pele saudável,",
     tituloLinha2: "resultado",
@@ -234,29 +233,12 @@ export const site = {
     titulo: "Um refúgio de calma na Asa Sul",
     texto:
       "Um espaço pensado pra você desacelerar: atendimento individual, sem sala de espera cheia e com tempo pra conversar. Toque numa foto pra ver de perto.",
-    nomeGigante: "Beatriz Fonseca",
   },
 
   depoimentos: {
     rotulo: "Depoimentos",
     titulo: "O que dizem as pacientes",
-    itens: [
-      {
-        texto: "Trocar: depoimento real da paciente (com autorização por escrito).",
-        nome: "Nome da paciente",
-        detalhe: "Regenera 360°",
-      },
-      {
-        texto: "Trocar: depoimento real da paciente (com autorização por escrito).",
-        nome: "Nome da paciente",
-        detalhe: "Hidratação profunda",
-      },
-      {
-        texto: "Trocar: depoimento real da paciente (com autorização por escrito).",
-        nome: "Nome da paciente",
-        detalhe: "Estímulo de colágeno",
-      },
-    ],
+    // vídeos e textos ficam em src/content/depoimentos.ts
   },
 
   faq: {

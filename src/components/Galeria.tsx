@@ -1,6 +1,6 @@
 import { site } from "@/content/site";
 import { galeria } from "@/content/galeria";
-import { ColunasOpostas } from "@/components/efeitos/ColunasOpostas";
+import { GaleriaCliente } from "@/components/galeria/GaleriaCliente";
 
 export function Galeria() {
   const { galeria: textos, endereco } = site;
@@ -18,7 +18,7 @@ export function Galeria() {
           </div>
         </div>
       </div>
-      <ColunasOpostas itens={galeria} nomeGigante={textos.nomeGigante} />
+      <GaleriaCliente itens={galeria} />
     </section>
   );
 }

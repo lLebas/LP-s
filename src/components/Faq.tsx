@@ -15,7 +15,7 @@ export function Faq() {
   const { faq, ctas, contato } = site;
   const itens = respostasFaq();
   return (
-    <section id="duvidas" className="bg-creme-200 py-16 lg:py-24">
+    <section id="duvidas" className="bg-creme py-16 lg:py-24">
       <div className="container-site grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
         <div className="reveal">
           <p className="rotulo">{faq.rotulo}</p>

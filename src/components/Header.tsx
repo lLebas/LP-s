@@ -1,19 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { site } from "@/content/site";
 import { useIrParaFormulario } from "@/lib/irParaFormulario";
+import { ouvirScroll } from "@/lib/scroll";
 
-export function Header() {
+export const Header = memo(function Header() {
   const [rolou, setRolou] = useState(false);
   const [aberto, setAberto] = useState(false);
   const ir = useIrParaFormulario();
 
   useEffect(() => {
-    const aoRolar = () => setRolou(window.scrollY > 12);
-    aoRolar();
-    window.addEventListener("scroll", aoRolar, { passive: true });
-    return () => window.removeEventListener("scroll", aoRolar);
+    // listener compartilhado; o setState só muda de verdade ao cruzar os 12px
+    setRolou(window.scrollY > 12);
+    return ouvirScroll((y) => setRolou(y > 12));
   }, []);
 
   useEffect(() => {
@@ -27,8 +27,8 @@ export function Header() {
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 transition-[background-color,box-shadow] duration-300 ${
-        solido ? "bg-creme/85 shadow-[0_1px_0_#E9D9C8] backdrop-blur-md" : "bg-transparent"
+      className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${
+        solido ? "border-b border-creme-300 bg-creme" : "border-b border-transparent bg-transparent"
       }`}
     >
       <div className="container-site flex h-16 items-center justify-between gap-4 lg:h-20">
@@ -80,7 +80,7 @@ export function Header() {
         </button>
       </div>
 
-      <div id="menu-mobile" hidden={!aberto} className="border-t border-creme-300 bg-creme/95 backdrop-blur-md lg:hidden">
+      <div id="menu-mobile" hidden={!aberto} className="border-t border-creme-300 bg-creme lg:hidden">
         <nav aria-label="Menu" className="container-site flex flex-col py-4">
           {site.nav.map((item) => (
             <a
@@ -109,4 +109,4 @@ export function Header() {
       </div>
     </header>
   );
-}
+});

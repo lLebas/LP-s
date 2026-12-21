@@ -1,11 +1,11 @@
 import { site } from "@/content/site";
 import { BotaoAgendar } from "@/components/BotaoAgendar";
-import { PosterPano } from "@/components/efeitos/PosterPano";
+import { PosterPanoLazy } from "@/components/efeitos/Lazy";
 
 export function Localizacao() {
   const { localizacao, endereco, contato, ctas } = site;
   return (
-    <section id="localizacao" className="bg-verde py-16 text-creme lg:py-24">
+    <section id="localizacao" className="overflow-x-clip bg-verde py-16 text-creme lg:py-24">
       <div className="container-site grid items-center gap-12 lg:grid-cols-[1fr_1fr] lg:gap-20">
         <div className="reveal">
           <p className="rotulo-claro">{localizacao.rotulo}</p>
@@ -21,7 +21,7 @@ export function Localizacao() {
           </div>
         </div>
         <div className="reveal">
-          <PosterPano />
+          <PosterPanoLazy />
         </div>
       </div>
     </section>

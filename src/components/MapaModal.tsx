@@ -32,7 +32,7 @@ export function MapaModal({ aoFechar }: { aoFechar: () => void }) {
         visivel ? "opacity-100" : "opacity-0"
       }`}
     >
-      <div className="absolute inset-0 bg-tinta/80 backdrop-blur-sm" onClick={fechar} />
+      <div className="absolute inset-0 bg-tinta/90" onClick={fechar} />
       <div className="relative flex w-[90vw] flex-col overflow-hidden rounded-card border border-creme-300 bg-creme shadow-[0_40px_80px_-30px_rgba(0,0,0,0.7)]">
         <div className="flex items-start justify-between gap-4 px-5 py-4 sm:px-6">
           <div className="min-w-0">

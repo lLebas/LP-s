@@ -1,12 +1,12 @@
 import { site } from "@/content/site";
 import { BotaoAgendar } from "@/components/BotaoAgendar";
-import { BordaOrganica } from "@/components/efeitos/BordaOrganica";
+import { BordaOrganicaLazy } from "@/components/efeitos/Lazy";
 
 export function Regenera() {
   const { regenera, ctas } = site;
   return (
     <section id="protocolo" className="relative z-10 bg-verde pb-20 pt-16 text-creme lg:pb-28 lg:pt-20">
-      <BordaOrganica cor="#2E3D30" />
+      <BordaOrganicaLazy cor="#2E3D30" />
       <div className="container-site grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
         <div className="reveal">
           <p className="rotulo-claro">{regenera.rotulo}</p>

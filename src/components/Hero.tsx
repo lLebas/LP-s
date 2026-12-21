@@ -59,7 +59,7 @@ export function Hero() {
     >
       <div className="container-site grid gap-5 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16">
         <div>
-          {/* avatar + selo */}
+          {/* avatar + legenda */}
           <div className="sobe-suave flex items-center gap-3">
             {/* avatar aproximado no rosto */}
             <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-papel bg-papel shadow-[0_4px_14px_-6px_rgba(43,26,28,0.5)]">
@@ -74,10 +74,7 @@ export function Hero() {
             </span>
             <div className="min-w-0">
               <p className="truncate text-[14px] font-semibold text-tinta">{hero.avatarLegenda}</p>
-              <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-verde-claro px-2.5 py-0.5 text-[12.5px] font-semibold text-verde">
-                <span className="h-1.5 w-1.5 rounded-full bg-verde" aria-hidden="true" />
-                {hero.selo}
-              </p>
+              <p className="mt-0.5 text-[13.5px] text-tinta-suave">{hero.local}</p>
             </div>
           </div>
 

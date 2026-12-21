@@ -1,33 +1,39 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { site } from "@/content/site";
-import { compilarPrograma, dprLimitado, loopVisivel, reduzMovimento, temWebGL } from "@/lib/efeitos";
+import { compilarProgramaAsync, criarLoop, dprLimitado, ehMobile, reduzMovimento, usarEstatico } from "@/lib/efeitos";
+import { ouvirScroll } from "@/lib/scroll";
 import { MapaModal } from "@/components/MapaModal";
+import { PosterEstatico, SombraPoster } from "@/components/efeitos/PosterEstatico";
 
 /**
  * PÔSTER DE PANO (adaptado de referencias/poster-de-pano.html)
- * Um único cartaz de tecido (grade 13x19, simulação de Verlet da referência) que balança
- * de leve com o mouse e com o scroll. Clique: o pano amassa (aperta = 1), cresce até
- * ocupar a tela e faz crossfade pro modal do Google Maps. Ao fechar, volta a esticar.
- * Eventos só no canvas. Fallback: card estático que abre o mesmo modal.
+ * Cartaz de tecido (Verlet) que balança com o mouse/toque e com o scroll.
+ * Clique: o pano amassa, cresce até ocupar a tela e faz crossfade pro modal do Google Maps.
+ *
+ * Performance:
+ * - grade 13x19 no desktop / 11x16 no celular, 2 iterações de constraint;
+ * - física a 30fps (passo fixo), render a 60fps interpolando entre os dois últimos passos;
+ * - a simulação DORME quando o pano para, até a próxima interação ou scroll;
+ * - sombra é um div com radial-gradient (nada de filter: drop-shadow);
+ * - um contexto WebGL, criado uma vez; pausa fora da tela e com a aba oculta.
  */
 
-const COL = 13;
-const LIN = 19;
 const ALT = 1.5; // altura / largura do cartaz
-const N = COL * LIN;
-const ESC = 1.12; // tamanho do cartaz no clip space (altura = ALT * ESC)
+const ESC = 1.12; // tamanho do cartaz no clip space
 const TEX_L = 640;
+const PASSO = 1000 / 30; // física a 30fps
+const VOLTAS = 2; // iterações de constraint
 
-const VERT = `attribute vec3 p, n; attribute vec2 uv; uniform vec2 centro, gira; uniform float prop; varying vec3 vn; varying vec2 vuv;
-void main(){ vuv = uv; mat2 g = mat2(gira.x, gira.y, -gira.y, gira.x); vec2 q = g * p.xy + centro; vn = vec3(normalize(g[0]) * n.x + normalize(g[1]) * n.y, n.z);
+const VERT = `attribute vec3 p, n; attribute vec2 uv; uniform vec2 gira; uniform float prop; varying vec3 vn; varying vec2 vuv;
+void main(){ vuv = uv; mat2 g = mat2(gira.x, gira.y, -gira.y, gira.x); vec2 q = g * p.xy; vn = vec3(normalize(g[0]) * n.x + normalize(g[1]) * n.y, n.z);
   float w = 1. - p.z * length(gira) * .18; gl_Position = vec4(q.x / prop, q.y, -p.z * .3, w); }`;
 
-const FRAG = `precision mediump float; uniform sampler2D img; uniform float some; varying vec3 vn; varying vec2 vuv;
+const FRAG = `precision mediump float; uniform sampler2D img; varying vec3 vn; varying vec2 vuv;
 void main(){ vec3 n = normalize(vn); if(n.z < 0.) n = -n; vec3 l = normalize(vec3(-.45, .55, .9));
   float luz = .34 + .84 * max(0., dot(n, l)), brilho = pow(max(0., dot(n, normalize(l + vec3(0, 0, 1)))), 30.) * .1 * (1. - n.z * n.z) * 4.;
-  vec3 c = texture2D(img, vuv).rgb * min(luz, 1.04) + brilho; gl_FragColor = vec4(c, 1.) * some; }`;
+  gl_FragColor = vec4(texture2D(img, vuv).rgb * min(luz, 1.04) + brilho, 1.); }`;
 
 /** Textura do cartaz: fundo vinho, pin creme e os textos. */
 function desenharCartaz(): HTMLCanvasElement {
@@ -40,13 +46,10 @@ function desenharCartaz(): HTMLCanvasElement {
   const x = c.getContext("2d")!;
   x.fillStyle = "#6B1F2E";
   x.fillRect(0, 0, L, A);
-
-  // moldura fina
   x.strokeStyle = "rgba(253,246,236,.35)";
   x.lineWidth = 3;
   x.strokeRect(L * 0.06, L * 0.06, L * 0.88, A - L * 0.12);
 
-  // pin
   const cx = L / 2;
   const cy = A * 0.3;
   const r = L * 0.13;
@@ -69,7 +72,6 @@ function desenharCartaz(): HTMLCanvasElement {
   x.font = `500 ${Math.round(L * 0.048)}px "Inter Variable", Arial, sans-serif`;
   x.fillText(poster.linha, cx, A * 0.71, L * 0.84);
 
-  // chamada
   x.strokeStyle = "rgba(253,246,236,.6)";
   x.lineWidth = 2;
   const bw = L * 0.62;
@@ -91,294 +93,399 @@ function desenharCartaz(): HTMLCanvasElement {
   return c;
 }
 
-export function PosterPano() {
+export const PosterPano = memo(function PosterPano() {
   const caixa = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [estatico, setEstatico] = useState(false);
   const [modal, setModal] = useState(false);
-  const [crescido, setCrescido] = useState(false);
-  const estado = useRef({ apertaAlvo: 0, aberto: false });
+  const [transformGrande, setTransformGrande] = useState("none");
+  const estado = useRef({ apertaAlvo: 0, aberto: false, acordar: () => {} });
   const abrirRef = useRef<() => void>(() => {});
 
   // ── abrir / fechar ───────────────────────────────────────
   const abrir = () => {
     if (estado.current.aberto) return;
     estado.current.aberto = true;
-    if (estatico || reduzMovimento()) {
+    if (reduzMovimento()) {
       setModal(true);
       return;
     }
     estado.current.apertaAlvo = 1; // amassa
-    window.setTimeout(() => setCrescido(true), 260); // cresce até ocupar a tela
-    window.setTimeout(() => setModal(true), 620); // crossfade pro mapa
+    estado.current.acordar();
+    window.setTimeout(() => {
+      // cresce até ocupar a tela (uma medida só, fora de qualquer loop)
+      const r = caixa.current?.getBoundingClientRect();
+      if (r) {
+        const s = Math.max(window.innerWidth / r.width, window.innerHeight / r.height) * 1.15;
+        const dx = window.innerWidth / 2 - (r.left + r.width / 2);
+        const dy = window.innerHeight / 2 - (r.top + r.height / 2);
+        setTransformGrande(`translate3d(${dx}px, ${dy}px, 0) scale(${s})`);
+      }
+    }, 260);
+    window.setTimeout(() => setModal(true), 620);
   };
   abrirRef.current = abrir;
 
   const fechar = () => {
     setModal(false);
-    setCrescido(false);
+    setTransformGrande("none");
     estado.current.apertaAlvo = 0; // volta a esticar
+    estado.current.acordar();
     window.setTimeout(() => {
       estado.current.aberto = false;
       canvasRef.current?.focus({ preventScroll: true });
     }, 450);
   };
 
-  // transform do "crescer até ocupar a tela"
-  const [transformGrande, setTransformGrande] = useState<string>("none");
-  useEffect(() => {
-    if (!crescido || !caixa.current) {
-      setTransformGrande("none");
-      return;
-    }
-    const r = caixa.current.getBoundingClientRect();
-    const s = Math.max(window.innerWidth / r.width, window.innerHeight / r.height) * 1.15;
-    const dx = window.innerWidth / 2 - (r.left + r.width / 2);
-    const dy = window.innerHeight / 2 - (r.top + r.height / 2);
-    setTransformGrande(`translate(${dx}px, ${dy}px) scale(${s})`);
-  }, [crescido]);
-
-  // ── WebGL + simulação ────────────────────────────────────
+  // ── WebGL + simulação (criados uma única vez) ────────────
   useEffect(() => {
     const tela = canvasRef.current;
     if (!tela) return;
-    if (reduzMovimento() || !temWebGL()) {
+    if (usarEstatico()) {
       setEstatico(true);
       return;
     }
     const gl = tela.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: true });
-    const prog = gl && compilarPrograma(gl, VERT, FRAG);
-    if (!gl || !prog) {
+    if (!gl) {
       setEstatico(true);
       return;
     }
-    gl.useProgram(prog);
-    gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.clearColor(0, 0, 0, 0);
-    const at = ["p", "n", "uv"].map((n) => gl.getAttribLocation(prog, n));
-    const u = Object.fromEntries(
-      ["centro", "gira", "prop", "some"].map((n) => [n, gl.getUniformLocation(prog, n)]),
-    ) as Record<string, WebGLUniformLocation | null>;
-    at.forEach((a) => gl.enableVertexAttribArray(a));
-
-    // malha
-    const uvs: number[] = [];
-    const ind: number[] = [];
-    const elos: [number, number, number][] = [];
-    const plano = new Float32Array(N * 3);
-    for (let j = 0; j < LIN; j++)
-      for (let i = 0; i < COL; i++) {
-        const k = j * COL + i;
-        const d = 1 / (COL - 1);
-        const e = ALT / (LIN - 1);
-        uvs.push(i / (COL - 1), j / (LIN - 1));
-        plano[k * 3] = i * d - 0.5;
-        plano[k * 3 + 1] = ALT / 2 - j * e;
-        if (i < COL - 1) elos.push([k, k + 1, d]);
-        if (j < LIN - 1) elos.push([k, k + COL, e]);
-        if (i < COL - 2) elos.push([k, k + 2, d * 2]);
-        if (j < LIN - 2) elos.push([k, k + COL * 2, e * 2]);
-        if (i < COL - 1 && j < LIN - 1) {
-          elos.push([k, k + COL + 1, Math.hypot(d, e)]);
-          ind.push(k, k + COL, k + 1, k + 1, k + COL, k + COL + 1);
-        }
+    let vivo = true;
+    let limpar = () => {};
+    // compila em paralelo (sem travar o main thread) e só então monta o resto
+    void compilarProgramaAsync(gl, VERT, FRAG, () => !vivo).then((prog) => {
+      if (!vivo) return;
+      if (!prog) {
+        setEstatico(true);
+        return;
       }
-    const bUv = gl.createBuffer();
-    const bP = gl.createBuffer();
-    const bN = gl.createBuffer();
-    const nor = new Float32Array(N * 3);
-    gl.bindBuffer(gl.ARRAY_BUFFER, bUv);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uvs), gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ind), gl.STATIC_DRAW);
-
-    const tx = gl.createTexture();
-    const carregarTextura = () => {
-      gl.bindTexture(gl.TEXTURE_2D, tx);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, desenharCartaz());
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    };
-    carregarTextura();
-    // redesenha quando as fontes da página terminarem de carregar
-    void document.fonts?.ready.then(carregarTextura);
-
-    const p = plano.slice();
-    const ant = plano.slice();
-    const F = 1.3; // fase da dobra
-    let aperta = 0;
-    let vento = 0;
-    let prop = 1;
-    // toque/mouse
-    const toque = { x: 0, y: 0, vx: 0, vy: 0, ativo: false };
-
-    function mexe(t: number) {
-      const mola = 0.05 * (1 - aperta) ** 2;
-      const fecha = 0.011 * aperta;
-      for (let k = 0; k < N; k++) {
-        const a = k * 3;
-        const x = plano[a];
-        const y = plano[a + 1];
-        const solto = (ALT / 2 - y) / ALT; // 0 no topo, 1 embaixo: a base balança mais
-        const dobra = Math.sin(x * 11 + F) * Math.cos(y * 8 - F * 2) + 0.6 * Math.sin((x + y) * 17 + F * 3);
-        const brisa = 0.0009 * Math.sin(t * 1.3 + x * 3 + y * 2) * solto;
-        const g = [
-          (x - p[a]) * mola - p[a] * fecha,
-          (y - p[a + 1]) * mola - p[a + 1] * fecha,
-          -p[a + 2] * (mola + 0.004) + dobra * 0.012 * aperta + (brisa + vento * 0.004 * Math.sin(x * 4 + t * 2)) * solto * (1 - aperta),
-        ];
-        if (toque.ativo && aperta < 0.5) {
-          const dx = x - toque.x;
-          const dy = y - toque.y;
-          const f = Math.exp(-(dx * dx + dy * dy) / 0.02);
-          g[2] += (toque.vx * 0.6 - toque.vy * 0.4) * f * 0.02;
-          g[0] += toque.vx * f * 0.002;
-        }
-        for (let e = 0; e < 3; e++) {
-          const v = (p[a + e] - ant[a + e]) * 0.9;
-          ant[a + e] = p[a + e];
-          p[a + e] += v + g[e];
-        }
-      }
-      for (let volta = 0; volta < 4; volta++)
-        for (const [A0, B0, d] of elos) {
-          const A = A0 * 3;
-          const B = B0 * 3;
-          const x = p[B] - p[A];
-          const y = p[B + 1] - p[A + 1];
-          const z = p[B + 2] - p[A + 2];
-          const r = Math.hypot(x, y, z) || 1e-6;
-          const c = ((r - d) / r) * (r > d ? 0.5 : 0.22);
-          p[A] += x * c;
-          p[A + 1] += y * c;
-          p[A + 2] += z * c;
-          p[B] -= x * c;
-          p[B + 1] -= y * c;
-          p[B + 2] -= z * c;
-        }
-    }
-
-    function pinta(giro: number) {
-      const g = (i: number, j: number) => (Math.min(LIN - 1, Math.max(0, j)) * COL + Math.min(COL - 1, Math.max(0, i))) * 3;
-      for (let j = 0; j < LIN; j++)
-        for (let i = 0; i < COL; i++) {
-          const e = g(i - 1, j);
-          const d = g(i + 1, j);
-          const c = g(i, j - 1);
-          const b = g(i, j + 1);
-          const k = (j * COL + i) * 3;
-          const x1 = p[d] - p[e];
-          const y1 = p[d + 1] - p[e + 1];
-          const z1 = p[d + 2] - p[e + 2];
-          const x2 = p[c] - p[b];
-          const y2 = p[c + 1] - p[b + 1];
-          const z2 = p[c + 2] - p[b + 2];
-          nor[k] = y1 * z2 - z1 * y2;
-          nor[k + 1] = z1 * x2 - x1 * z2;
-          nor[k + 2] = x1 * y2 - y1 * x2;
-        }
-      gl!.bindBuffer(gl!.ARRAY_BUFFER, bUv);
-      gl!.vertexAttribPointer(at[2], 2, gl!.FLOAT, false, 0, 0);
-      for (const [b, v, a] of [
-        [bP, p, at[0]],
-        [bN, nor, at[1]],
-      ] as const) {
-        gl!.bindBuffer(gl!.ARRAY_BUFFER, b);
-        gl!.bufferData(gl!.ARRAY_BUFFER, v, gl!.DYNAMIC_DRAW);
-        gl!.vertexAttribPointer(a, 3, gl!.FLOAT, false, 0, 0);
-      }
-      gl!.bindTexture(gl!.TEXTURE_2D, tx);
-      gl!.uniform1f(u.prop, prop);
-      gl!.uniform2f(u.centro, 0, 0);
-      gl!.uniform2f(u.gira, Math.cos(giro) * ESC, Math.sin(giro) * ESC);
-      gl!.uniform1f(u.some, 1);
-      gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT);
-      gl!.drawElements(gl!.TRIANGLES, ind.length, gl!.UNSIGNED_SHORT, 0);
-    }
-
-    // ── eventos (só no canvas) ─────────────────────────────
-    const paraPlano = (e: PointerEvent) => {
-      const r = tela.getBoundingClientRect();
-      const cx = ((e.clientX - r.left) / r.width) * 2 - 1;
-      const cy = 1 - ((e.clientY - r.top) / r.height) * 2;
-      return { x: (cx * prop) / ESC, y: cy / ESC };
-    };
-    const mover = (e: PointerEvent) => {
-      const q = paraPlano(e);
-      if (toque.ativo) {
-        toque.vx = q.x - toque.x;
-        toque.vy = q.y - toque.y;
-      }
-      toque.x = q.x;
-      toque.y = q.y;
-      toque.ativo = true;
-    };
-    const sair = () => {
-      toque.ativo = false;
-      toque.vx = toque.vy = 0;
-    };
-    let inicioToque: { x: number; y: number } | null = null;
-    const baixar = (e: PointerEvent) => {
-      inicioToque = { x: e.clientX, y: e.clientY };
-    };
-    const subir = (e: PointerEvent) => {
-      // toque que virou rolagem não abre o mapa
-      if (inicioToque && Math.hypot(e.clientX - inicioToque.x, e.clientY - inicioToque.y) < 10) abrirRef.current();
-      inicioToque = null;
-    };
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        abrirRef.current();
-      }
-    };
-    tela.addEventListener("pointermove", mover);
-    tela.addEventListener("pointerleave", sair);
-    tela.addEventListener("pointerdown", baixar);
-    tela.addEventListener("pointerup", subir);
-    tela.addEventListener("keydown", tecla);
-
-    // scroll: só o deslocamento (passivo, nunca bloqueia a rolagem)
-    let ultimoScroll = window.scrollY;
-
-    const parar = loopVisivel(tela, (agora) => {
-      const dpr = dprLimitado();
-      const L = Math.round(tela.clientWidth * dpr);
-      const A = Math.round(tela.clientHeight * dpr);
-      if (tela.width !== L || tela.height !== A) {
-        tela.width = L;
-        tela.height = A;
-        gl.viewport(0, 0, L, A);
-      }
-      prop = L / A;
-      const sy = window.scrollY;
-      vento += (sy - ultimoScroll) * 0.02;
-      ultimoScroll = sy;
-      vento = Math.max(-3, Math.min(3, vento * 0.92));
-      aperta += (estado.current.apertaAlvo - aperta) * 0.09;
-      toque.vx *= 0.85;
-      toque.vy *= 0.85;
-      const t = agora / 1000;
-      mexe(t);
-      pinta(Math.sin(t * 0.6) * 0.015 + vento * 0.01);
+      limpar = montar(gl, prog, tela);
     });
-
     return () => {
-      parar();
-      tela.removeEventListener("pointermove", mover);
-      tela.removeEventListener("pointerleave", sair);
-      tela.removeEventListener("pointerdown", baixar);
-      tela.removeEventListener("pointerup", subir);
-      tela.removeEventListener("keydown", tecla);
+      vivo = false;
+      limpar();
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
+
+    function montar(gl: WebGLRenderingContext, prog: WebGLProgram, tela: HTMLCanvasElement) {
+      const mobile = ehMobile();
+      const COL = mobile ? 11 : 13;
+      const LIN = mobile ? 16 : 19;
+      const N = COL * LIN;
+
+      gl.useProgram(prog);
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.clearColor(0, 0, 0, 0);
+      const at = ["p", "n", "uv"].map((n) => gl.getAttribLocation(prog, n));
+      const uGira = gl.getUniformLocation(prog, "gira");
+      const uProp = gl.getUniformLocation(prog, "prop");
+      at.forEach((a) => gl.enableVertexAttribArray(a));
+
+      // malha
+      const uvs = new Float32Array(N * 2);
+      const ind: number[] = [];
+      const elos: number[] = []; // [a, b, d] achatado
+      const plano = new Float32Array(N * 3);
+      const d = 1 / (COL - 1);
+      const e = ALT / (LIN - 1);
+      for (let j = 0; j < LIN; j++)
+        for (let i = 0; i < COL; i++) {
+          const k = j * COL + i;
+          uvs[k * 2] = i / (COL - 1);
+          uvs[k * 2 + 1] = j / (LIN - 1);
+          plano[k * 3] = i * d - 0.5;
+          plano[k * 3 + 1] = ALT / 2 - j * e;
+          if (i < COL - 1) elos.push(k, k + 1, d);
+          if (j < LIN - 1) elos.push(k, k + COL, e);
+          if (i < COL - 2) elos.push(k, k + 2, d * 2);
+          if (j < LIN - 2) elos.push(k, k + COL * 2, e * 2);
+          if (i < COL - 1 && j < LIN - 1) {
+            elos.push(k, k + COL + 1, Math.hypot(d, e));
+            ind.push(k, k + COL, k + 1, k + 1, k + COL, k + COL + 1);
+          }
+        }
+      const nElos = elos.length / 3;
+      const elosF = new Float32Array(elos);
+
+      const bUv = gl.createBuffer();
+      const bP = gl.createBuffer();
+      const bN = gl.createBuffer();
+      const bI = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, bUv);
+      gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+      gl.vertexAttribPointer(at[2], 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bP);
+      gl.bufferData(gl.ARRAY_BUFFER, N * 3 * 4, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bN);
+      gl.bufferData(gl.ARRAY_BUFFER, N * 3 * 4, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bI);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ind), gl.STATIC_DRAW);
+
+      const tx = gl.createTexture();
+      const carregarTextura = () => {
+        gl.bindTexture(gl.TEXTURE_2D, tx);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, desenharCartaz());
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        loop?.acordar();
+      };
+
+      const p = plano.slice(); // posição atual
+      const ant = plano.slice(); // posição do passo anterior (Verlet)
+      const desenho = new Float32Array(N * 3); // interpolada para o render
+      const nor = new Float32Array(N * 3);
+      const F = 1.3;
+      let aperta = 0;
+      let vento = 0;
+      let animo = 1; // brisa ambiente: some depois de um tempo sem interação
+      let prop = 1;
+      const toque = { x: 0, y: 0, vx: 0, vy: 0, ativo: false };
+
+      function mexe(t: number) {
+        // constantes da referência (60Hz) convertidas para o passo de 30Hz: forças x4 (dt²), amortecimento 0.9²
+        const mola = 0.2 * (1 - aperta) ** 2;
+        const fecha = 0.044 * aperta;
+        const brisaAmp = 0.0036 * animo;
+        let energia = 0;
+        for (let k = 0; k < N; k++) {
+          const a = k * 3;
+          const x = plano[a];
+          const y = plano[a + 1];
+          const solto = (ALT / 2 - y) / ALT;
+          const dobra =
+            aperta > 0.001 ? Math.sin(x * 11 + F) * Math.cos(y * 8 - F * 2) + 0.6 * Math.sin((x + y) * 17 + F * 3) : 0;
+          const brisa = brisaAmp * Math.sin(t * 1.3 + x * 3 + y * 2) * solto;
+          let gx = (x - p[a]) * mola - p[a] * fecha;
+          let gy = (y - p[a + 1]) * mola - p[a + 1] * fecha;
+          let gz =
+            -p[a + 2] * (mola + 0.016) +
+            dobra * 0.048 * aperta +
+            (brisa + vento * 0.016 * Math.sin(x * 4 + t * 2)) * solto * (1 - aperta);
+          if (toque.ativo && aperta < 0.5) {
+            const dx = x - toque.x;
+            const dy = y - toque.y;
+            const f = Math.exp(-(dx * dx + dy * dy) / 0.02);
+            gz += (toque.vx * 0.6 - toque.vy * 0.4) * f * 0.06;
+            gx += toque.vx * f * 0.006;
+          }
+          for (let c = 0; c < 3; c++) {
+            const g = c === 0 ? gx : c === 1 ? gy : gz;
+            const v = (p[a + c] - ant[a + c]) * 0.81;
+            ant[a + c] = p[a + c];
+            p[a + c] += v + g;
+            energia += v < 0 ? -v : v;
+          }
+        }
+        for (let volta = 0; volta < VOLTAS; volta++)
+          for (let q = 0; q < nElos; q++) {
+            const A = elosF[q * 3] * 3;
+            const B = elosF[q * 3 + 1] * 3;
+            const dd = elosF[q * 3 + 2];
+            const x = p[B] - p[A];
+            const y = p[B + 1] - p[A + 1];
+            const z = p[B + 2] - p[A + 2];
+            const r = Math.sqrt(x * x + y * y + z * z) || 1e-6;
+            const c = ((r - dd) / r) * (r > dd ? 0.5 : 0.22);
+            p[A] += x * c;
+            p[A + 1] += y * c;
+            p[A + 2] += z * c;
+            p[B] -= x * c;
+            p[B + 1] -= y * c;
+            p[B + 2] -= z * c;
+          }
+        return energia / N;
+      }
+
+      function pinta(alfa: number, giro: number) {
+        for (let k = 0; k < N * 3; k++) desenho[k] = ant[k] + (p[k] - ant[k]) * alfa;
+        const g = (i: number, j: number) =>
+          (Math.min(LIN - 1, Math.max(0, j)) * COL + Math.min(COL - 1, Math.max(0, i))) * 3;
+        for (let j = 0; j < LIN; j++)
+          for (let i = 0; i < COL; i++) {
+            const ee = g(i - 1, j);
+            const dd = g(i + 1, j);
+            const c = g(i, j - 1);
+            const b = g(i, j + 1);
+            const k = (j * COL + i) * 3;
+            const x1 = desenho[dd] - desenho[ee];
+            const y1 = desenho[dd + 1] - desenho[ee + 1];
+            const z1 = desenho[dd + 2] - desenho[ee + 2];
+            const x2 = desenho[c] - desenho[b];
+            const y2 = desenho[c + 1] - desenho[b + 1];
+            const z2 = desenho[c + 2] - desenho[b + 2];
+            nor[k] = y1 * z2 - z1 * y2;
+            nor[k + 1] = z1 * x2 - x1 * z2;
+            nor[k + 2] = x1 * y2 - y1 * x2;
+          }
+        gl!.bindBuffer(gl!.ARRAY_BUFFER, bP);
+        gl!.bufferSubData(gl!.ARRAY_BUFFER, 0, desenho);
+        gl!.vertexAttribPointer(at[0], 3, gl!.FLOAT, false, 0, 0);
+        gl!.bindBuffer(gl!.ARRAY_BUFFER, bN);
+        gl!.bufferSubData(gl!.ARRAY_BUFFER, 0, nor);
+        gl!.vertexAttribPointer(at[1], 3, gl!.FLOAT, false, 0, 0);
+        gl!.uniform1f(uProp, prop);
+        gl!.uniform2f(uGira, Math.cos(giro) * ESC, Math.sin(giro) * ESC);
+        gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT);
+        gl!.drawElements(gl!.TRIANGLES, ind.length, gl!.UNSIGNED_SHORT, 0);
+      }
+
+      // tamanho: só no ResizeObserver
+      let larguraCss = 1;
+      let alturaCss = 1;
+      const medir = () => {
+        larguraCss = tela.clientWidth || 1;
+        alturaCss = tela.clientHeight || 1;
+        const dpr = dprLimitado();
+        const L = Math.round(larguraCss * dpr);
+        const A = Math.round(alturaCss * dpr);
+        if (tela.width !== L || tela.height !== A) {
+          tela.width = L;
+          tela.height = A;
+          gl.viewport(0, 0, L, A);
+        }
+        prop = L / A;
+        loop?.acordar();
+      };
+
+      // ── loop: física 30fps, render 60fps, dorme quando parado ──
+      let acumulado = 0;
+      let anterior = 0;
+      let tempoSim = 0;
+      let quieto = 0;
+      let ultimaInteracao = performance.now();
+      let giroAtual = 0;
+      let ultimoRender = 0;
+      const loop = criarLoop(tela, (agora) => {
+        // render no máximo a 60fps (telas de 120Hz e navegadores sem vsync não desenham à toa)
+        if (agora - ultimoRender < 15) return;
+        ultimoRender = agora;
+        const dt = anterior ? Math.min(100, agora - anterior) : PASSO;
+        anterior = agora;
+        acumulado += dt;
+        animo = Math.max(0, 1 - (agora - ultimaInteracao - 2500) / 1500); // brisa some ~4s depois
+        let energia = 1;
+        let passos = 0;
+        while (acumulado >= PASSO && passos < 3) {
+          vento *= 0.85;
+          aperta += (estado.current.apertaAlvo - aperta) * 0.16;
+          toque.vx *= 0.72;
+          toque.vy *= 0.72;
+          tempoSim += PASSO / 1000;
+          energia = mexe(tempoSim);
+          acumulado -= PASSO;
+          passos++;
+        }
+        if (passos === 3) acumulado = 0;
+        giroAtual = Math.sin(tempoSim * 0.6) * 0.015 * animo + vento * 0.01;
+        if (texturaPronta) pinta(acumulado / PASSO, giroAtual);
+
+        // dorme quando o pano parou e ninguém está mexendo
+        const apertaParada = Math.abs(estado.current.apertaAlvo - aperta) < 0.002;
+        if (passos > 0)
+          quieto =
+            energia < 0.00004 && !toque.ativo && animo === 0 && apertaParada && Math.abs(vento) < 0.01 ? quieto + 1 : 0;
+        if (quieto > 6) {
+          quieto = 0;
+          anterior = 0;
+          acumulado = 0;
+          return false;
+        }
+      });
+      const acordar = (interacao = true) => {
+        if (interacao) ultimaInteracao = performance.now();
+        loop.acordar();
+      };
+      estado.current.acordar = () => acordar(true);
+
+      medir();
+      const ro = new ResizeObserver(medir);
+      ro.observe(tela);
+      // textura (canvas 2D com texto + upload) numa tarefa separada, depois das fontes
+      let texturaPronta = false;
+      const idTextura = window.setTimeout(() => {
+        void document.fonts?.ready.then(() => {
+          if (!vivo) return;
+          carregarTextura();
+          texturaPronta = true;
+        });
+      }, 0);
+
+      // ── eventos (só no canvas) ─────────────────────────────
+      const paraPlano = (e: PointerEvent) => {
+        const cx = (e.offsetX / larguraCss) * 2 - 1;
+        const cy = 1 - (e.offsetY / alturaCss) * 2;
+        return { x: (cx * prop) / ESC, y: cy / ESC };
+      };
+      const mover = (e: PointerEvent) => {
+        const q = paraPlano(e);
+        if (toque.ativo) {
+          toque.vx = q.x - toque.x;
+          toque.vy = q.y - toque.y;
+        }
+        toque.x = q.x;
+        toque.y = q.y;
+        toque.ativo = true;
+        acordar();
+      };
+      const sair = () => {
+        toque.ativo = false;
+        toque.vx = toque.vy = 0;
+      };
+      let inicioToque: { x: number; y: number } | null = null;
+      const baixar = (e: PointerEvent) => {
+        inicioToque = { x: e.clientX, y: e.clientY };
+      };
+      const subir = (e: PointerEvent) => {
+        if (inicioToque && Math.hypot(e.clientX - inicioToque.x, e.clientY - inicioToque.y) < 10) abrirRef.current();
+        inicioToque = null;
+        if (e.pointerType !== "mouse") sair();
+      };
+      const tecla = (e: KeyboardEvent) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          abrirRef.current();
+        }
+      };
+      tela.addEventListener("pointermove", mover, { passive: true });
+      tela.addEventListener("pointerleave", sair);
+      tela.addEventListener("pointercancel", sair);
+      tela.addEventListener("pointerdown", baixar);
+      tela.addEventListener("pointerup", subir);
+      tela.addEventListener("keydown", tecla);
+
+      // scroll: vento a partir do deslocamento (listener compartilhado)
+      let ultimoY = window.scrollY;
+      const pararScroll = ouvirScroll((y) => {
+        vento = Math.max(-3, Math.min(3, vento + (y - ultimoY) * 0.02));
+        ultimoY = y;
+        acordar(false);
+      });
+
+      return () => {
+        pararScroll();
+        loop.destruir();
+        ro.disconnect();
+        tela.removeEventListener("pointermove", mover);
+        tela.removeEventListener("pointerleave", sair);
+        tela.removeEventListener("pointercancel", sair);
+        tela.removeEventListener("pointerdown", baixar);
+        tela.removeEventListener("pointerup", subir);
+        tela.removeEventListener("keydown", tecla);
+        window.clearTimeout(idTextura);
+        [bUv, bP, bN, bI].forEach((b) => gl.deleteBuffer(b));
+        gl.deleteTexture(tx);
+        gl.deleteProgram(prog);
+      };
+    }
   }, []);
 
-  const { poster } = site.localizacao;
+  if (estatico) return <PosterEstatico />;
 
+  const { poster } = site.localizacao;
+  const crescido = transformGrande !== "none";
   return (
     <>
       <div
@@ -389,36 +496,20 @@ export function PosterPano() {
           transition: "transform .65s cubic-bezier(.7,0,.2,1), opacity .4s ease",
           opacity: modal ? 0 : 1,
           zIndex: crescido ? 160 : undefined,
-          position: "relative",
+          willChange: crescido ? "transform" : undefined,
         }}
       >
-        {!estatico ? (
-          <canvas
-            ref={canvasRef}
-            tabIndex={0}
-            role="button"
-            aria-label={`${poster.titulo}, ${poster.linha}. ${poster.chamada}`}
-            className="h-full w-full cursor-pointer rounded-[4px] [filter:drop-shadow(0_18px_22px_rgba(0,0,0,.35))]"
-            style={{ touchAction: "pan-y" }}
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={abrir}
-            className="flex h-full w-full flex-col items-center justify-center gap-5 rounded-[6px] bg-vinho p-8 text-center text-creme shadow-[0_24px_40px_-16px_rgba(0,0,0,0.5)] ring-1 ring-inset ring-creme/30"
-          >
-            <svg viewBox="0 0 24 24" className="h-16 w-16 text-creme" fill="currentColor" aria-hidden="true">
-              <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" />
-            </svg>
-            <span className="font-serif text-[44px] font-semibold leading-none">{poster.titulo}</span>
-            <span className="text-[15px] text-rose">{poster.linha}</span>
-            <span className="mt-2 rounded-full border border-creme/60 px-5 py-2 text-[14px] font-semibold">
-              {poster.chamada}
-            </span>
-          </button>
-        )}
+        <SombraPoster oculta={crescido} />
+        <canvas
+          ref={canvasRef}
+          tabIndex={0}
+          role="button"
+          aria-label={`${poster.titulo}, ${poster.linha}. ${poster.chamada}`}
+          className="relative h-full w-full cursor-pointer rounded-[4px]"
+          style={{ touchAction: "pan-y" }}
+        />
       </div>
       {modal && <MapaModal aoFechar={fechar} />}
     </>
   );
-}
+});
