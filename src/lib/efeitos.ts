@@ -16,9 +16,9 @@ export function dispositivoFraco(): boolean {
   return (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 4;
 }
 
-/** DPR máximo 1.5 no desktop e 1 no celular. */
+/** DPR entre 1 e 1.5 no desktop; 1 no celular. */
 export function dprLimitado(): number {
-  return Math.min(window.devicePixelRatio || 1, ehMobile() ? 1 : 1.5);
+  return Math.max(1, Math.min(window.devicePixelRatio || 1, ehMobile() ? 1 : 1.5));
 }
 
 export function temWebGL(): boolean {

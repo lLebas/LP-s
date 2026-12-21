@@ -7,20 +7,22 @@ import { BordaEstatica } from "@/components/efeitos/BordaEstatica";
 
 /**
  * BORDA ORGÂNICA (WebGL)
- * Canvas preso no topo da seção (bottom: calc(100% - 1px), altura 75vh): sobe sobre a foto
- * de cima e vai "comendo" a imagem com a cor da seção.
- * - progresso vem da posição da seção, medida só no ResizeObserver (nunca no loop);
- * - um único contexto WebGL, criado uma vez e liberado no unmount;
- * - rAF só com a seção na tela e a aba visível; 30fps quando o scroll está parado.
+ * Canvas preso no topo da seção verde (bottom: calc(100% - 1px)) com a MESMA altura da seção
+ * da foto + 2px de sobreposição: sobe sobre a foto e vai "comendo" a imagem com a cor da seção.
+ * - progresso 0 → 1 entre "topo da foto entra na tela" e "topo da seção verde chega ao topo";
+ * - abaixo da linha da borda o shader pinta 100% da cor (alfa 1, premultiplicado), então nunca
+ *   sobra faixa da foto embaixo; em 1 a borda cobre a foto inteira;
+ * - tamanho só no ResizeObserver, arredondado em px (sem costura);
+ * - um único contexto WebGL; rAF só com a seção na tela e a aba visível.
  */
 
 const VERT = `attribute vec2 p; varying vec2 uv;
 void main(){ uv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
 
-const FRAG = `precision mediump float;
+const FRAG = `precision highp float;
 varying vec2 uv;
 uniform vec2 res;
-uniform float t, prog;
+uniform float t, prog, dpr;
 uniform vec3 cor;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -34,17 +36,20 @@ void main(){
   float asp = res.x / res.y;
   vec2 q = vec2(uv.x * asp, uv.y);
   float w = fbm(vec2(q.x * 1.3, t * .07));
-  float n = fbm(vec2(q.x * 1.1 + w * 1.6, t * .05 + q.x * .1));
-  float onda = (n - .5) * (.28 + .25 * sin(prog * 3.14159));
-  float h = prog * 1.12 - .1 + onda;
-  float ilha = fbm(vec2(q.x * 3.2 - t * .03, q.y * 3.2 - t * .06 - prog * 2.));
+  float n = fbm(vec2(q.x * 1.1 + w * 1.6, t * .05 + q.x * .1)) - .5;
+  // linha da borda: começa rente ao chão do canvas e sobe até passar do topo
+  float amp = .05 + .16 * sin(prog * 3.14159);
+  float h = .03 + prog * 1.04 + n * amp * 2.;
+  h = max(h, .012);                               // nunca deixa a base descoberta
+  h = max(h, smoothstep(.94, 1., prog) * 1.05);   // em 1: cobre tudo
   float d = uv.y - h;
-  float aa = 1.6 / res.y;
+  float aa = .75 * dpr / res.y;                   // ~1px css de antialias, nítido
   float corpo = 1. - smoothstep(-aa, aa, d);
-  float gotas = (1. - smoothstep(-aa * 2., aa * 2., d - (ilha - .58) * .55)) * smoothstep(.02, .12, prog);
-  float a = max(corpo, gotas * smoothstep(.16, 0., d));
-  float sombra = (1. - smoothstep(0., .09, d)) * .22 * (1. - a);
-  gl_FragColor = vec4(cor * a, a + sombra);
+  // gotas acima da linha (nunca abrem buraco embaixo dela)
+  float ilha = fbm(vec2(q.x * 3.2 - t * .03, q.y * 3.2 - t * .06 - prog * 2.));
+  float gotas = (1. - smoothstep(-aa, aa, d - (ilha - .58) * .45)) * smoothstep(.02, .12, prog) * step(0., d);
+  float a = max(corpo, gotas * step(d, .12));
+  gl_FragColor = vec4(cor * a, a);                // premultiplicado: em a = 1 é exatamente a cor
 }`;
 
 function hexParaRgb(hex: string): [number, number, number] {
@@ -104,41 +109,47 @@ export const BordaOrganica = memo(function BordaOrganica({ cor = "#2E3D30" }: { 
         res: gl.getUniformLocation(prog, "res"),
         t: gl.getUniformLocation(prog, "t"),
         prog: gl.getUniformLocation(prog, "prog"),
+        dpr: gl.getUniformLocation(prog, "dpr"),
       };
       gl.uniform3f(gl.getUniformLocation(prog, "cor"), ...hexParaRgb(cor));
       gl.clearColor(0, 0, 0, 0);
 
-      // medidas: só no resize
-      let topoSecao = 0;
+      gl.uniform1f(u.dpr, 1);
+
+      // medidas: só no ResizeObserver (nunca dentro do loop)
+      const foto = secao.previousElementSibling as HTMLElement | null;
+      let inicio = 0; // scrollY em que o topo da foto entra pela base da tela
+      let fim = 1; // scrollY em que o topo da seção verde chega ao topo da tela
       const medir = () => {
         const dpr = dprLimitado();
-        const L = Math.round(canvas.clientWidth * dpr);
-        const A = Math.round(canvas.clientHeight * dpr);
+        const fotoAltura = Math.round(foto?.offsetHeight ?? window.innerHeight * 0.75);
+        const alturaCss = fotoAltura + 2; // +2px de sobreposição
+        const larguraCss = Math.round(secao.clientWidth);
+        canvas.style.height = `${alturaCss}px`;
+        const L = Math.round(larguraCss * dpr);
+        const A = Math.round(alturaCss * dpr);
         if (canvas.width !== L || canvas.height !== A) {
           canvas.width = L;
           canvas.height = A;
           gl.viewport(0, 0, L, A);
           gl.uniform2f(u.res, L, A);
         }
-        topoSecao = secao.getBoundingClientRect().top + window.scrollY;
+        gl.uniform1f(u.dpr, dpr);
+        const topoVerde = secao.getBoundingClientRect().top + window.scrollY;
+        const topoFoto = topoVerde - fotoAltura;
+        inicio = topoFoto - window.innerHeight;
+        fim = Math.max(inicio + 1, topoVerde);
+        loop?.acordar();
       };
-      medir();
-      const ro = new ResizeObserver(medir);
-      ro.observe(canvas);
-      ro.observe(document.documentElement);
 
-      const progresso = () => {
-        const topo = topoSecao - tela.y;
-        // começa direto: a borda já aparece quando a faixa entra na tela
-        return limitar((tela.vh * 1.45 - topo) / (tela.vh * 1.3), 0.1, 1);
-      };
+      const progresso = () => limitar((tela.y - inicio) / (fim - inicio));
 
       let suave = progresso();
       let ultimoDesenho = 0;
       const loop = criarLoop(canvas, (agora) => {
         const alvo = progresso();
         const mexendo = Math.abs(alvo - suave) > 0.0005;
-        suave += (alvo - suave) * 0.14;
+        suave += (alvo - suave) * 0.3;
         // no máximo 60fps; parado, 30fps só para a borda "respirar"
         if (agora - ultimoDesenho < (mexendo ? 15 : 32)) return;
         ultimoDesenho = agora;
@@ -148,6 +159,12 @@ export const BordaOrganica = memo(function BordaOrganica({ cor = "#2E3D30" }: { 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       });
       const parar = ouvirScroll(() => loop.acordar());
+      medir();
+      suave = progresso();
+      const ro = new ResizeObserver(medir);
+      ro.observe(secao);
+      if (foto) ro.observe(foto);
+      ro.observe(document.documentElement);
 
       return () => {
         parar();
@@ -166,7 +183,7 @@ export const BordaOrganica = memo(function BordaOrganica({ cor = "#2E3D30" }: { 
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 h-[75vh] w-full"
+      className="pointer-events-none absolute inset-x-0 h-[calc(100vh+2px)] w-full"
       style={{ bottom: "calc(100% - 1px)" }}
     />
   );

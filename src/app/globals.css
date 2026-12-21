@@ -228,13 +228,6 @@ html.js .reveal.visivel {
   animation: pulso 1.1s ease-out 2 both;
 }
 
-/* ── Skeleton dos depoimentos ainda sem texto ─────────────── */
-.esqueleto {
-  display: block;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #efe3d4 0%, #f6ecdf 50%, #efe3d4 100%);
-}
-
 /* ── Faixa: frase entra assim que a página abre ───────────── */
 .frase-faixa {
   animation: palavra 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s both;

@@ -37,7 +37,8 @@ UTMs, `fbclid` e `gclid` ficam no `sessionStorage` e aparecem como "Origem" nas 
 |---|---|
 | **Todo o texto do site** (hero, seções, CTAs, FAQ, contatos, endereço, SEO, procedimentos) | `src/content/site.ts` |
 | Fotos da galeria (título, legenda, foto) | `src/content/galeria.ts` |
-| Depoimentos em vídeo (Reels 9:16) e os 3 depoimentos em texto | `src/content/depoimentos.ts` |
+| Depoimentos (3 vídeos, textos reais) e o bloco "O que você pode esperar" | `src/content/depoimentos.ts` |
+| Texto do botão de cada procedimento (`cta`) | `site.procedimentos.itens` em `src/content/site.ts` |
 | Formação e certificados (bloco do "Sobre", só aparece com itens) | `src/content/certificados.ts` |
 | Mostrar o valor da avaliação ("R$ 37 · 100% abatido…") | `site.avaliacao.mostrarValor` em `src/content/site.ts` |
 | Dias, horários, duração, antecedência, feriados bloqueados | `src/content/agenda.ts` |
@@ -62,11 +63,11 @@ UTMs, `fbclid` e `gclid` ficam no `sessionStorage` e aparecem como "Origem" nas 
 
 - `npm run placeholders` recria as imagens provisórias que faltarem (só um degradê da paleta, sem texto). `-- --forcar` sobrescreve as provisórias; nunca mexe em `dra-beatriz.jpg` nem em `og.jpg`.
 
-### Depoimentos em vídeo
+### Depoimentos
 
-Coloque o vídeo em `public/videos/dep-1.mp4` (vertical 9:16, MP4 H.264, de preferência < 15 MB) e a capa em `public/images/dep-1.jpg`. A lista está em `src/content/depoimentos.ts`. Enquanto o arquivo não existir, o card aparece como degradê com o play desativado (a checagem é feita no build: depois de subir os arquivos, faça um novo deploy). Os vídeos usam `preload="none"` (nada é baixado antes do clique), tocam inline com som e controles, e só um toca por vez.
+**Vídeos (3 cards):** coloque o vídeo em `public/videos/dep-1.mp4` (vertical 9:16, MP4 H.264, de preferência < 15 MB) e a capa em `public/images/dep-1.jpg`; nome e procedimento (que aparecem embaixo do card) ficam em `src/content/depoimentos.ts`. Enquanto o arquivo não existir, o card mostra só o degradê com o play (a checagem é feita no build: depois de subir os arquivos, faça um novo deploy). No desktop os 3 ficam centralizados; no celular viram carrossel com swipe. `preload="none"`, toca inline com som e controles, só um por vez.
 
-Os 3 depoimentos em texto ficam no mesmo arquivo; com `texto: ""` o card aparece em modo "esqueleto" (linhas suaves, sem texto). Use só depoimentos com autorização por escrito.
+**Textos:** `depoimentosTexto` fica vazio até existirem depoimentos **reais**, com autorização por escrito (nunca invente). Vazio, a seção mostra o bloco "O que você pode esperar" (`expectativas`, no mesmo arquivo). Com itens, mostra os depoimentos (texto, nome, procedimento).
 
 ### Certificados
 
@@ -77,7 +78,7 @@ Adicione itens em `src/content/certificados.ts` (`{ titulo, instituicao, ano, im
 
 Os três rodam dentro da própria seção (nada de `position: fixed` na página), nunca bloqueiam o scroll e têm fallback estático sem WebGL, com `prefers-reduced-motion` ou em aparelho modesto (`hardwareConcurrency ≤ 4` ou `deviceMemory ≤ 4`).
 
-- **Borda orgânica** (`BordaOrganica.tsx` + `FaixaFoto.tsx`): shader WebGL no topo da seção verde do Regenera; a borda sobe "comendo" a foto com a cor verde. Fallback: onda SVG (`BordaEstatica.tsx`).
+- **Borda orgânica** (`BordaOrganica.tsx` + `FaixaFoto.tsx`): shader WebGL preso no topo da seção verde do Regenera, com a altura da foto + 2px; a borda sobe "comendo" a foto (progresso 0→1 entre o topo da foto entrar na tela e o topo da seção verde chegar ao topo). Abaixo da linha da borda é sempre 100% `#2E3D30`. A foto tem parallax contido (`overflow: hidden` + `contain: paint`). Fallback: onda SVG (`BordaEstatica.tsx`).
 - **Colunas opostas** (`ColunasOpostas.tsx`, desktop ≥768px): colunas alternadas sobem e descem com CSS scroll-driven animation (`animation-timeline: view()`); sem suporte, rAF com lerp só no transform. No celular a galeria vira carrossel (`galeria/GaleriaCarrossel.tsx`). Clique abre a foto (`galeria/FichaFoto.tsx`): ← → ou arrastar pro lado troca, arrastar pra baixo ou Esc fecha.
 - **Pôster de pano** (`PosterPano.tsx`, adaptado de `referencias/poster-de-pano.html`): cartaz de tecido (13×19 no desktop, 11×16 no celular); clique amassa, cresce e abre o mapa (`MapaModal.tsx`).
 

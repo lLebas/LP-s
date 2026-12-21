@@ -26,7 +26,8 @@ export const FaixaFoto = memo(function FaixaFoto() {
       const t = limitar((vh - top) / (vh + altura)) * 2 - 1;
       if (Math.abs(t - ultimo) < 0.001) return;
       ultimo = t;
-      img.style.transform = `translate3d(0, ${(t * 12).toFixed(2)}%, 0) scale(1.18)`;
+      // o bloco tem 124% da altura da seção (inset -12%); 9% dele = 11,2% da seção: nunca vaza
+      img.style.transform = `translate3d(0, ${(t * 9).toFixed(3)}%, 0)`;
     });
   }, [pos]);
 
@@ -34,9 +35,9 @@ export const FaixaFoto = memo(function FaixaFoto() {
     <section
       ref={secao}
       aria-label={site.faixa.frase}
-      className="relative h-[86vh] min-h-[480px] overflow-hidden bg-verde lg:h-[100vh]"
+      className="relative h-[86vh] min-h-[480px] overflow-hidden bg-verde [contain:paint] lg:h-[100vh]"
     >
-      <div id={fotoId} className="absolute inset-0" style={{ transform: "scale(1.18)" }}>
+      <div id={fotoId} className="absolute inset-x-0 -bottom-[12%] -top-[12%] will-change-transform">
         <Image src={site.faixa.imagem} alt={site.faixa.alt} fill sizes="100vw" className="object-cover" />
       </div>
       <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-tinta/45 via-tinta/10 to-transparent" />

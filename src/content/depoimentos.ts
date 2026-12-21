@@ -1,13 +1,14 @@
 /**
  * Depoimentos.
  *
- * VÍDEOS (carrossel estilo Reels, 9:16):
+ * VÍDEOS (3 cards, estilo Reels 9:16):
  *   coloque o vídeo em public/videos/ e a capa em public/images/ com os nomes abaixo.
- *   Enquanto o arquivo não existir, o card aparece como um degradê com o play desativado.
- *   Use só depoimentos com autorização por escrito da paciente.
+ *   Enquanto o arquivo não existir, o card mostra só o degradê com o play.
+ *   `nome` e `procedimento` aparecem embaixo de cada card.
  *
- * TEXTOS: os 3 cards abaixo do carrossel. Deixe `texto` vazio ("") para mostrar o card
- * em modo "esqueleto" (linhas suaves, sem texto) até ter o depoimento real.
+ * TEXTOS: `depoimentosTexto` fica vazio até existirem depoimentos REAIS (com autorização
+ * por escrito da paciente). Nunca invente depoimento. Enquanto estiver vazio, a seção
+ * mostra o bloco "O que você pode esperar" com as `expectativas`.
  */
 
 export type DepoimentoVideo = {
@@ -23,16 +24,37 @@ export type DepoimentoTexto = {
   procedimento: string;
 };
 
+export type Expectativa = {
+  icone: "conversa" | "espelho" | "acompanhamento";
+  titulo: string;
+  texto: string;
+};
+
 export const depoimentosVideo: DepoimentoVideo[] = [
   { nome: "Paciente", procedimento: "Regenera 360°", video: "/videos/dep-1.mp4", poster: "/images/dep-1.jpg" },
   { nome: "Paciente", procedimento: "Hidratação profunda", video: "/videos/dep-2.mp4", poster: "/images/dep-2.jpg" },
   { nome: "Paciente", procedimento: "Estímulo de colágeno", video: "/videos/dep-3.mp4", poster: "/images/dep-3.jpg" },
-  { nome: "Paciente", procedimento: "Rejuvenescimento", video: "/videos/dep-4.mp4", poster: "/images/dep-4.jpg" },
-  { nome: "Paciente", procedimento: "Limpeza e renovação", video: "/videos/dep-5.mp4", poster: "/images/dep-5.jpg" },
 ];
 
-export const depoimentosTexto: DepoimentoTexto[] = [
-  { texto: "", nome: "", procedimento: "Regenera 360°" },
-  { texto: "", nome: "", procedimento: "Hidratação profunda" },
-  { texto: "", nome: "", procedimento: "Estímulo de colágeno" },
+/** Depoimentos reais em texto. Exemplo de item: { texto: "…", nome: "Ana", procedimento: "Regenera 360°" } */
+export const depoimentosTexto: DepoimentoTexto[] = [];
+
+export const expectativasTitulo = "O que você pode esperar";
+
+export const expectativas: Expectativa[] = [
+  {
+    icone: "conversa",
+    titulo: "Uma avaliação sem pressa",
+    texto: "Antes de qualquer procedimento, a Dra. Beatriz entende a sua pele, a sua rotina e o que você espera.",
+  },
+  {
+    icone: "espelho",
+    titulo: "Resultado que parece você",
+    texto: "Nada de exagero. O objetivo é você se olhar no espelho e se reconhecer, só que mais descansada.",
+  },
+  {
+    icone: "acompanhamento",
+    titulo: "Acompanhamento de perto",
+    texto: "Você não fica sozinha depois do procedimento: a evolução é acompanhada passo a passo.",
+  },
 ];

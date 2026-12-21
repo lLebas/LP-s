@@ -3,7 +3,7 @@ import { BotaoAgendar } from "@/components/BotaoAgendar";
 import { CardTilt } from "@/components/CardTilt";
 
 export function Procedimentos() {
-  const { procedimentos, ctas } = site;
+  const { procedimentos } = site;
   return (
     <section id="procedimentos" className="bg-vinho py-16 text-creme lg:py-24">
       <div className="container-site">
@@ -36,7 +36,7 @@ export function Procedimentos() {
                 variante={p.destaque ? "claro" : "outline"}
                 className="mt-6 self-start px-6 py-2.5"
               >
-                {ctas.procedimento}
+                {p.cta}
               </BotaoAgendar>
             </CardTilt>
           ))}
