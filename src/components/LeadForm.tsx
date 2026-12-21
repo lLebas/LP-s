@@ -1,65 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { site } from "@/content/site";
 import { leadFormSchema, type LeadFormValues } from "@/lib/schemas";
-import { partesDoDia, proximosDias } from "@/lib/agenda";
 import { mascaraWhatsapp, linkWhatsapp } from "@/lib/format";
 import { lerOrigem, rastrearLead, salvarLead } from "@/lib/tracking";
+import { EVENTO_PROCEDIMENTO, ID_FORM } from "@/lib/irParaFormulario";
 
-export const EVENTO_PROCEDIMENTO = "bia:procedimento";
-
-type SlotApi = { hora: string; bloco: string };
-
-type Props = {
-  /** id único do formulário na página (o form usa como prefixo dos campos) */
-  id: string;
-  titulo?: string;
-  className?: string;
-};
-
-export function LeadForm({ id, titulo = site.form.titulo, className = "" }: Props) {
+/** Único formulário do site (topo). Dia e horário ficam para /agendamento. */
+export function LeadForm({ className = "" }: { className?: string }) {
   const router = useRouter();
-  const [dias, setDias] = useState<string[]>([]);
-  const [slots, setSlots] = useState<SlotApi[] | null>(null);
-  const [carregandoSlots, setCarregandoSlots] = useState(false);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
-  const pedidoAtual = useRef(0);
 
   const {
     register,
     handleSubmit,
     setValue,
-    watch,
-    setError,
-    clearErrors,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isSubmitSuccessful },
   } = useForm<LeadFormValues>({
     resolver: zodResolver(leadFormSchema),
-    defaultValues: {
-      nome: "",
-      whatsapp: "",
-      email: "",
-      procedimento: undefined,
-      data: "",
-      hora: "",
-      lgpd: false,
-      site: "",
-    },
+    defaultValues: { nome: "", whatsapp: "", email: "", procedimento: undefined, lgpd: false, site: "" },
   });
 
-  const diaSel = watch("data");
-  const horaSel = watch("hora");
-
-  // Dias calculados no navegador (evita divergência de horário com o HTML estático).
-  useEffect(() => {
-    setDias(proximosDias());
-  }, []);
-
-  // Procedimento escolhido num card da seção "Procedimentos".
+  // Procedimento escolhido em algum card ("Quero cuidar disso").
   useEffect(() => {
     const ouvir = (e: Event) => {
       const procedimento = (e as CustomEvent<string>).detail;
@@ -71,75 +37,27 @@ export function LeadForm({ id, titulo = site.form.titulo, className = "" }: Prop
     return () => window.removeEventListener(EVENTO_PROCEDIMENTO, ouvir);
   }, [setValue]);
 
-  const carregarSlots = useCallback(async (data: string) => {
-    const pedido = ++pedidoAtual.current;
-    setCarregandoSlots(true);
-    setSlots(null);
-    try {
-      const res = await fetch(`/api/horarios?data=${encodeURIComponent(data)}`, { cache: "no-store" });
-      const json = (await res.json()) as { slots: SlotApi[] };
-      if (pedido === pedidoAtual.current) setSlots(json.slots ?? []);
-    } catch {
-      if (pedido === pedidoAtual.current) setSlots([]);
-    } finally {
-      if (pedido === pedidoAtual.current) setCarregandoSlots(false);
-    }
-  }, []);
-
-  const escolherDia = (data: string) => {
-    setValue("data", data, { shouldValidate: true });
-    setValue("hora", "");
-    void carregarSlots(data);
-  };
-
-  const escolherHora = (hora: string) => {
-    setValue("hora", hora, { shouldValidate: true });
-    clearErrors("hora");
-  };
-
-  const blocos = useMemo(() => {
-    const mapa = new Map<string, SlotApi[]>();
-    for (const s of slots ?? []) {
-      mapa.set(s.bloco, [...(mapa.get(s.bloco) ?? []), s]);
-    }
-    return Array.from(mapa.entries());
-  }, [slots]);
-
   const whatsappReg = register("whatsapp");
 
-  const enviar = async (valores: LeadFormValues) => {
+  const enviar = async (v: LeadFormValues) => {
     setErroEnvio(null);
+    const origem = lerOrigem();
     try {
       const res = await fetch("/api/lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...valores, origem: lerOrigem() }),
+        body: JSON.stringify({ ...v, origem }),
       });
-
-      if (res.status === 409) {
-        setError("hora", { message: site.form.erroHorarioOcupado });
-        setValue("hora", "");
-        await carregarSlots(valores.data);
-        return;
-      }
-
-      const json = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        eventoId?: string | null;
-        meet?: string | null;
-      };
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean };
       if (!res.ok || !json.ok) throw new Error("falha");
 
-      rastrearLead({ eventoId: json.eventoId, procedimento: valores.procedimento });
+      rastrearLead(v.procedimento);
       salvarLead({
-        nome: valores.nome.trim(),
-        whatsapp: valores.whatsapp,
-        email: valores.email.trim(),
-        procedimento: valores.procedimento,
-        data: valores.data,
-        hora: valores.hora,
-        eventoId: json.eventoId ?? null,
-        meet: json.meet ?? null,
+        nome: v.nome.trim(),
+        whatsapp: v.whatsapp,
+        email: v.email.trim(),
+        procedimento: v.procedimento,
+        origem,
       });
       router.push("/agendamento");
     } catch {
@@ -147,27 +65,21 @@ export function LeadForm({ id, titulo = site.form.titulo, className = "" }: Prop
     }
   };
 
-  const f = (nome: string) => `${id}-${nome}`;
+  const f = (nome: string) => `${ID_FORM}-${nome}`;
+  const ocupado = isSubmitting || isSubmitSuccessful;
 
   return (
     <form
-      id={id}
+      id={ID_FORM}
       onSubmit={handleSubmit(enviar)}
       noValidate
-      className={`card relative p-5 shadow-[0_30px_60px_-30px_rgba(74,20,32,0.25)] sm:p-7 ${className}`}
-      aria-labelledby={f("titulo")}
+      className={`card relative scroll-mt-20 p-5 shadow-[0_30px_60px_-30px_rgba(74,20,32,0.28)] sm:p-7 ${className}`}
+      aria-label={site.form.titulo}
     >
-      <h2 id={f("titulo")} className="text-[28px] leading-tight sm:text-3xl">
-        {titulo}
-      </h2>
-      <p className="mt-1 text-sm text-tinta-suave">{site.form.subtitulo}</p>
-      {site.avaliacao.mostrarValor && (
-        <p className="mt-3 inline-flex rounded-full bg-verde-claro px-3 py-1 text-[13px] font-semibold text-verde">
-          {site.avaliacao.valor} · {site.avaliacao.detalhe}
-        </p>
-      )}
+      <h2 className="hidden text-[32px] leading-tight text-tinta lg:block">{site.form.titulo}</h2>
+      <p className="campo-apoio lg:mt-1">{site.form.subtitulo}</p>
 
-      <div className="mt-5 grid gap-4">
+      <div className="mt-3 grid gap-3 lg:mt-5 lg:gap-4">
         <div>
           <label htmlFor={f("nome")} className="campo-label">
             Nome completo
@@ -176,15 +88,22 @@ export function LeadForm({ id, titulo = site.form.titulo, className = "" }: Prop
             id={f("nome")}
             type="text"
             autoComplete="name"
+            autoCapitalize="words"
+            enterKeyHint="next"
             className="campo"
             placeholder="Seu nome e sobrenome"
             aria-invalid={!!errors.nome}
+            aria-describedby={errors.nome ? f("nome-erro") : undefined}
             {...register("nome")}
           />
-          {errors.nome && <p className="campo-erro">{errors.nome.message}</p>}
+          {errors.nome && (
+            <p id={f("nome-erro")} className="campo-erro">
+              {errors.nome.message}
+            </p>
+          )}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:gap-4">
           <div>
             <label htmlFor={f("whatsapp")} className="campo-label">
               WhatsApp
@@ -194,16 +113,22 @@ export function LeadForm({ id, titulo = site.form.titulo, className = "" }: Prop
               type="tel"
               inputMode="numeric"
               autoComplete="tel-national"
+              enterKeyHint="next"
               className="campo"
               placeholder="(61) 99999-9999"
               aria-invalid={!!errors.whatsapp}
+              aria-describedby={errors.whatsapp ? f("whatsapp-erro") : undefined}
               {...whatsappReg}
               onChange={(e) => {
                 e.target.value = mascaraWhatsapp(e.target.value);
                 void whatsappReg.onChange(e);
               }}
             />
-            {errors.whatsapp && <p className="campo-erro">{errors.whatsapp.message}</p>}
+            {errors.whatsapp && (
+              <p id={f("whatsapp-erro")} className="campo-erro">
+                {errors.whatsapp.message}
+              </p>
+            )}
           </div>
           <div>
             <label htmlFor={f("email")} className="campo-label">
@@ -214,12 +139,18 @@ export function LeadForm({ id, titulo = site.form.titulo, className = "" }: Prop
               type="email"
               autoComplete="email"
               inputMode="email"
+              enterKeyHint="next"
               className="campo"
               placeholder="voce@email.com"
               aria-invalid={!!errors.email}
+              aria-describedby={errors.email ? f("email-erro") : undefined}
               {...register("email")}
             />
-            {errors.email && <p className="campo-erro">{errors.email.message}</p>}
+            {errors.email && (
+              <p id={f("email-erro")} className="campo-erro">
+                {errors.email.message}
+              </p>
+            )}
           </div>
         </div>
 
@@ -231,7 +162,9 @@ export function LeadForm({ id, titulo = site.form.titulo, className = "" }: Prop
             id={f("procedimento")}
             className="campo campo-select"
             defaultValue=""
+            required
             aria-invalid={!!errors.procedimento}
+            aria-describedby={errors.procedimento ? f("procedimento-erro") : undefined}
             {...register("procedimento")}
           >
             <option value="" disabled>
@@ -243,108 +176,24 @@ export function LeadForm({ id, titulo = site.form.titulo, className = "" }: Prop
               </option>
             ))}
           </select>
-          {errors.procedimento && <p className="campo-erro">{errors.procedimento.message}</p>}
+          {errors.procedimento && (
+            <p id={f("procedimento-erro")} className="campo-erro">
+              {errors.procedimento.message}
+            </p>
+          )}
         </div>
-
-        {/* DIA */}
-        <fieldset>
-          <legend className="campo-label">Dia</legend>
-          <input type="hidden" {...register("data")} />
-          <div
-            className="sem-barra -mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:-mx-7 sm:px-7"
-            role="radiogroup"
-            aria-label="Escolha o dia"
-          >
-            {dias.length === 0 &&
-              Array.from({ length: 5 }).map((_, i) => (
-                <span key={i} className="h-[60px] w-[66px] shrink-0 animate-pulse rounded-xl bg-creme-200" />
-              ))}
-            {dias.map((d) => {
-              const p = partesDoDia(d);
-              const ativo = d === diaSel;
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  role="radio"
-                  aria-checked={ativo}
-                  onClick={() => escolherDia(d)}
-                  className={`flex w-[66px] shrink-0 flex-col items-center rounded-xl border px-2 py-2 text-center transition-colors ${
-                    ativo
-                      ? "border-vinho bg-vinho text-creme"
-                      : "border-creme-300 bg-white text-tinta hover:border-vinho/50"
-                  }`}
-                >
-                  <span className="text-[13px] font-semibold">{p.semana}</span>
-                  <span className={`text-[12px] ${ativo ? "text-creme/80" : "text-tinta-muted"}`}>{p.data}</span>
-                </button>
-              );
-            })}
-          </div>
-          {errors.data && <p className="campo-erro">{errors.data.message}</p>}
-        </fieldset>
-
-        {/* HORÁRIO */}
-        <fieldset aria-live="polite">
-          <legend className="campo-label">Horário</legend>
-          <input type="hidden" {...register("hora")} />
-          {!diaSel && <p className="text-[13px] text-tinta-muted">Escolha um dia pra ver os horários.</p>}
-          {diaSel && carregandoSlots && (
-            <div className="grid grid-cols-4 gap-2">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <span key={i} className="h-10 animate-pulse rounded-lg bg-creme-200" />
-              ))}
-            </div>
-          )}
-          {diaSel && !carregandoSlots && slots && slots.length === 0 && (
-            <p className="text-[13px] text-tinta-suave">{site.form.semHorarios}</p>
-          )}
-          {diaSel && !carregandoSlots && blocos.length > 0 && (
-            <div className="grid gap-3" role="radiogroup" aria-label="Escolha o horário">
-              {blocos.map(([bloco, lista]) => (
-                <div key={bloco}>
-                  <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-tinta-muted">
-                    {bloco}
-                  </p>
-                  <div className="grid grid-cols-4 gap-2">
-                    {lista.map((s) => {
-                      const ativo = s.hora === horaSel;
-                      return (
-                        <button
-                          key={s.hora}
-                          type="button"
-                          role="radio"
-                          aria-checked={ativo}
-                          onClick={() => escolherHora(s.hora)}
-                          className={`rounded-lg border py-2 text-[14px] font-semibold tabular-nums transition-colors ${
-                            ativo
-                              ? "border-vinho bg-vinho text-creme"
-                              : "border-creme-300 bg-white text-tinta hover:border-vinho/50"
-                          }`}
-                        >
-                          {s.hora}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {errors.hora && <p className="campo-erro">{errors.hora.message}</p>}
-        </fieldset>
 
         {/* Honeypot: invisível pra pessoas, robôs preenchem */}
         <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
           <label htmlFor={f("site")}>Site</label>
-          <input id={f("site")} type="text" tabIndex={-1} autoComplete="off" {...register("site")} />
+          <input id={f("site")} type="text" tabIndex={-1} autoComplete="off" className="bg-transparent" {...register("site")} />
         </div>
 
         <div>
-          <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-snug text-tinta-suave">
+          <label className="flex cursor-pointer items-start gap-3 text-[14px] leading-snug text-tinta-suave">
             <input
               type="checkbox"
-              className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-vinho"
+              className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-vinho"
               aria-invalid={!!errors.lgpd}
               {...register("lgpd")}
             />
@@ -353,12 +202,17 @@ export function LeadForm({ id, titulo = site.form.titulo, className = "" }: Prop
           {errors.lgpd && <p className="campo-erro">{errors.lgpd.message}</p>}
         </div>
 
-        <button type="submit" className="btn-primario w-full py-4 text-base" disabled={isSubmitting}>
-          {isSubmitting ? site.form.enviando : site.form.botao}
+        <button type="submit" className="btn-primario min-h-[56px] w-full px-5 text-[16px] sm:text-[17px]" disabled={ocupado}>
+          {ocupado ? site.form.enviando : site.form.botao}
+          {!ocupado && (
+            <span className="seta" aria-hidden="true">
+              →
+            </span>
+          )}
         </button>
 
         {erroEnvio && (
-          <p role="alert" className="text-center text-[13px] text-vinho">
+          <p role="alert" className="text-center text-[14px] text-vinho">
             {erroEnvio}{" "}
             <a
               className="font-semibold underline"
@@ -371,8 +225,8 @@ export function LeadForm({ id, titulo = site.form.titulo, className = "" }: Prop
           </p>
         )}
 
-        <p className="flex items-center justify-center gap-2 text-center text-[13px] text-tinta-muted">
-          <IconeWhats className="h-4 w-4 text-verde" />
+        <p className="flex items-center justify-center gap-2 text-center text-[14px] text-tinta-suave">
+          <IconeWhats className="h-4 w-4 shrink-0 text-verde" />
           {site.form.rodape}
         </p>
       </div>

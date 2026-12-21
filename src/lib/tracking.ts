@@ -43,6 +43,7 @@ export function lerOrigem(): Record<string, string> {
 export function salvarLead(lead: LeadSalvo): void {
   try {
     sessionStorage.setItem(CHAVE_LEAD, JSON.stringify(lead));
+    sessionStorage.removeItem("bia:agendado"); // lead novo: começa o agendamento do zero
   } catch {
     /* ignora */
   }
@@ -57,12 +58,22 @@ export function lerLead(): unknown {
   }
 }
 
-export function rastrearLead(params: { eventoId?: string | null; procedimento: string }): void {
+export function rastrearLead(procedimento: string): void {
   try {
-    const eventID = params.eventoId ?? `lead-${Date.now()}`;
-    window.fbq?.("track", "Lead", { content_name: params.procedimento }, { eventID });
-    window.gtag?.("event", "generate_lead", { procedimento: params.procedimento, event_id: eventID });
+    const eventID = `lead-${Date.now()}`;
+    window.fbq?.("track", "Lead", { content_name: procedimento }, { eventID });
+    window.gtag?.("event", "generate_lead", { procedimento, event_id: eventID });
   } catch {
     /* pixel bloqueado não pode travar o fluxo */
+  }
+}
+
+export function rastrearAgendamento(params: { eventoId?: string | null; comFicha: boolean }): void {
+  try {
+    const eventID = params.eventoId ?? `agenda-${Date.now()}`;
+    window.fbq?.("track", "Schedule", { com_ficha: params.comFicha }, { eventID });
+    window.gtag?.("event", "agendamento", { com_ficha: params.comFicha, event_id: eventID });
+  } catch {
+    /* ignora */
   }
 }

@@ -1,6 +1,7 @@
 /**
  * TODO O TEXTO DO SITE FICA AQUI.
  * Edite à vontade: os componentes só leem deste arquivo.
+ * (Galeria: src/content/galeria.ts · Agenda: agenda.ts · Ficha: ficha.ts)
  */
 
 export type ProcedimentoId =
@@ -11,15 +12,19 @@ export type ProcedimentoId =
   | "regenera360"
   | "nao-sei";
 
+const ENDERECO_COMPLETO = "Ed. Mix Park Sul — SGAS 910, Asa Sul, Brasília/DF";
+
 export const site = {
   url: process.env.NEXT_PUBLIC_SITE_URL || "https://drabeatrizfonseca.com.br",
 
   profissional: {
     nome: "Dra. Beatriz Fonseca",
+    nomeSemTitulo: "Beatriz Fonseca",
     primeiroNome: "Beatriz",
     titulo: "Biomédica Esteta",
     registro: "CRBM-DF 18601",
     formacao: "Pós-graduada em Saúde Estética",
+    foto: "/images/dra-beatriz.jpg",
   },
 
   contato: {
@@ -28,17 +33,20 @@ export const site = {
     whatsappMensagem: "Olá, Dra. Beatriz! Vim pelo site e gostaria de agendar uma avaliação.",
     email: "contato@drabeatrizfonseca.com.br",
     instagram: "drabeatrizfonseca",
-    pagamento: "Pix, débito e crédito em até 12x",
+    pagamento: "Pix, débito ou crédito",
   },
 
   endereco: {
-    linha1: "SGAS 910, Asa Sul",
+    completo: ENDERECO_COMPLETO,
+    predio: "Ed. Mix Park Sul",
+    rua: "SGAS 910, Asa Sul",
     cidade: "Brasília",
     uf: "DF",
     cep: "70390-100",
     observacao: "Atendimento presencial com agendamento exclusivo",
-    mapsEmbed: "https://www.google.com/maps?q=SGAS+910+Asa+Sul+Bras%C3%ADlia+DF+70390-100&output=embed",
-    mapsLink: "https://www.google.com/maps/search/?api=1&query=SGAS+910+Asa+Sul+Bras%C3%ADlia+DF",
+    mapsEmbed: "https://www.google.com/maps?q=Mix+Park+Sul+SGAS+910+Asa+Sul+Brasilia&output=embed",
+    mapsLink: "https://www.google.com/maps/search/?api=1&query=Mix+Park+Sul+SGAS+910+Asa+Sul+Brasilia",
+    comoChegar: "https://www.google.com/maps/dir/?api=1&destination=Mix+Park+Sul+SGAS+910+Asa+Sul+Brasilia",
   },
 
   /** Valor da avaliação. Deixe mostrarValor: false para não exibir em lugar nenhum. */
@@ -51,7 +59,7 @@ export const site = {
   seo: {
     title: "Dra. Beatriz Fonseca | Biomedicina Estética em Brasília",
     description:
-      "Biomédica esteta na Asa Sul, Brasília. Rejuvenescimento, estímulo de colágeno, hidratação profunda e o protocolo Regenera 360°. Pele saudável, resultado natural. Agende sua avaliação.",
+      "Biomédica esteta no Ed. Mix Park Sul, Asa Sul, Brasília. Rejuvenescimento, estímulo de colágeno, hidratação profunda e o protocolo Regenera 360°. Pele saudável, resultado natural. Agende sua avaliação.",
     ogImage: "/images/og.jpg",
   },
 
@@ -62,33 +70,41 @@ export const site = {
     { href: "#duvidas", label: "Dúvidas" },
   ],
 
-  cta: {
+  /** Textos dos botões que levam ao formulário (variados de propósito). */
+  ctas: {
     header: "Agendar avaliação",
-    whatsappFlutuante: "Falar no WhatsApp",
+    regenera: "Quero o Regenera 360°",
+    procedimento: "Quero cuidar disso",
+    comoComecar: "Quero começar",
+    sobre: "Agendar minha avaliação",
+    depoimentos: "Quero agendar agora",
+    faq: "Agendar minha avaliação",
+    localizacao: "Quero começar",
+    final: "Quero agendar agora",
+    flutuante: "Agendar",
+    whatsapp: "Falar no WhatsApp",
   },
 
   hero: {
     selo: "CRBM-DF 18601 · Asa Sul, Brasília",
+    avatarLegenda: "Dra. Beatriz Fonseca · Biomédica Esteta",
     tituloLinha1: "Pele saudável,",
     tituloLinha2: "resultado",
     tituloDestaque: "natural.",
     subtitulo:
       "Tratamentos de biomedicina estética pensados pra sua pele, no seu tempo. Sem exageros, sem mudar quem você é: só a melhor versão da sua pele.",
-    fraseMobile: "Cuidado individual pra sua pele, sem mudar quem você é.",
     botaoSecundario: "Conhecer o Regenera 360°",
-    provas: ["Atendimento individual", "Pós-graduada em Saúde Estética", "Parcelamento em até 12x"],
+    provas: ["Atendimento individual", "Pós-graduada em Saúde Estética", "Atendimento com hora marcada"],
   },
 
   form: {
     titulo: "Agende sua avaliação",
-    subtitulo: "Escolha um horário pra uma conversa de 20 min",
+    subtitulo: "Na próxima tela você escolhe o horário.",
     botao: "Quero agendar minha avaliação",
     enviando: "Enviando…",
     rodape: "A Dra. Beatriz confirma seu horário pelo WhatsApp",
-    lgpd: "Autorizo o contato pelo WhatsApp e o uso dos meus dados para este agendamento, conforme a LGPD.",
-    erroHorarioOcupado: "Esse horário acabou de ser ocupado. Escolha outro, por favor.",
+    lgpd: "Autorizo o contato pelo WhatsApp e o uso dos meus dados para este agendamento (LGPD).",
     erroGenerico: "Não conseguimos enviar agora. Tente de novo ou chame no WhatsApp.",
-    semHorarios: "Sem horários livres neste dia. Tente outro dia.",
   },
 
   faixa: {
@@ -100,7 +116,6 @@ export const site = {
   regenera: {
     rotulo: "Protocolo carro-chefe",
     titulo: "Regenera 360°",
-    botao: "Quero o Regenera 360°",
     texto: [
       "Um protocolo que trata a pele por inteiro: estimula o colágeno, devolve a hidratação e acelera a renovação celular.",
       "O resultado é uma pele mais firme, viçosa e uniforme, sem mudar as suas feições. As pessoas notam que você está bem, não que você “fez alguma coisa”.",
@@ -128,7 +143,6 @@ export const site = {
     rotulo: "Procedimentos",
     titulo: "Cuidados pensados pra sua pele",
     texto: "Cada indicação nasce da avaliação. Aqui vai uma ideia do que fazemos juntas.",
-    botao: "Quero avaliar →",
     seloDestaque: "Carro-chefe",
     itens: [
       {
@@ -175,7 +189,7 @@ export const site = {
     { id: "regenera360" as ProcedimentoId, label: "Regenera 360°" },
     { id: "rejuvenescimento" as ProcedimentoId, label: "Rejuvenescimento" },
     { id: "colageno" as ProcedimentoId, label: "Estímulo de colágeno" },
-    { id: "hidratacao" as ProcedimentoId, label: "Hidratação profunda e glow (ácido hialurônico)" },
+    { id: "hidratacao" as ProcedimentoId, label: "Hidratação profunda e glow" },
     { id: "limpeza" as ProcedimentoId, label: "Limpeza e renovação" },
     { id: "nao-sei" as ProcedimentoId, label: "Não sei ainda" },
   ],
@@ -200,15 +214,13 @@ export const site = {
     banner: {
       titulo: "Comece com uma conversa",
       texto: "Sem compromisso e sem pressa. Primeiro a gente se conhece, depois decide junto.",
-      botao: "Agendar minha avaliação",
     },
   },
 
   sobre: {
     rotulo: "Sobre",
     titulo: "Prazer, eu sou a Beatriz",
-    imagem: "/images/dra-beatriz.jpg",
-    alt: "Dra. Beatriz Fonseca na clínica",
+    alt: "Dra. Beatriz Fonseca de jaleco vinho",
     paragrafos: [
       "Sou biomédica esteta, pós-graduada em Saúde Estética, e atendo na Asa Sul com agenda exclusiva, uma paciente por vez.",
       "Não trabalho com protocolo pronto de gaveta. Cada pele tem uma história, e o meu trabalho começa ouvindo a sua: rotina, expectativas, o que te incomoda e o que você quer preservar.",
@@ -221,17 +233,8 @@ export const site = {
     rotulo: "A clínica",
     titulo: "Um refúgio de calma na Asa Sul",
     texto:
-      "Um espaço pensado pra você desacelerar: atendimento individual, sem sala de espera cheia e com tempo pra conversar.",
-    colunaA: [
-      { src: "/images/clinica-1.jpg", alt: "Recepção da clínica" },
-      { src: "/images/clinica-2.jpg", alt: "Sala de atendimento" },
-      { src: "/images/clinica-3.jpg", alt: "Detalhe da decoração" },
-    ],
-    colunaB: [
-      { src: "/images/clinica-4.jpg", alt: "Maca de procedimentos" },
-      { src: "/images/clinica-5.jpg", alt: "Produtos utilizados" },
-      { src: "/images/clinica-6.jpg", alt: "Fachada da clínica" },
-    ],
+      "Um espaço pensado pra você desacelerar: atendimento individual, sem sala de espera cheia e com tempo pra conversar. Toque numa foto pra ver de perto.",
+    nomeGigante: "Beatriz Fonseca",
   },
 
   depoimentos: {
@@ -264,13 +267,13 @@ export const site = {
         id: "primeira-avaliacao",
         pergunta: "Como funciona a primeira avaliação?",
         resposta:
-          "Você escolhe um dia e horário no formulário e a Dra. Beatriz confirma pelo WhatsApp. Na avaliação, ela entende a sua pele e a sua rotina antes de indicar qualquer tratamento.",
+          "Você deixa seus dados no formulário, escolhe dia e horário na tela seguinte e a Dra. Beatriz confirma pelo WhatsApp. Na avaliação, ela entende a sua pele e a sua rotina antes de indicar qualquer tratamento.",
       },
       {
         id: "conversa",
         pergunta: "Como é a conversa de 20 minutos?",
         resposta:
-          "É uma conversa tranquila pra entender o que te incomoda, o que você espera e o seu histórico. Se quiser adiantar, depois de agendar você pode preencher uma ficha de pré-avaliação.",
+          "É uma conversa tranquila pra entender o que te incomoda, o que você espera e o seu histórico. Se quiser, antes de escolher o horário você pode preencher uma ficha de pré-avaliação e ganhar prioridade.",
       },
       {
         id: "regenera",
@@ -287,14 +290,27 @@ export const site = {
       {
         id: "pagamento",
         pergunta: "Quais as formas de pagamento?",
-        resposta: "Pix, débito e crédito em até 12x.",
+        resposta: "Pix, débito ou crédito.",
       },
     ],
   },
 
+  localizacao: {
+    rotulo: "Localização",
+    titulo: "Fácil de chegar, na Asa Sul",
+    texto: "Atendimento presencial com agendamento exclusivo, uma paciente por vez.",
+    poster: {
+      titulo: "Mix Park Sul",
+      linha: "SGAS 910 · Asa Sul · Brasília",
+      chamada: "Toque para ver o mapa",
+    },
+    abrirMaps: "Abrir no Google Maps",
+    comoChegar: "Como chegar",
+  },
+
   ctaFinal: {
     titulo: "Sua pele merece um cuidado só seu",
-    texto: "Escolha o melhor dia e horário. A gente começa com uma conversa.",
+    texto: "Deixe seus dados, escolha o horário e a gente começa com uma conversa de 20 minutos.",
   },
 
   footer: {

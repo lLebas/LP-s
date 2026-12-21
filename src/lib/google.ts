@@ -72,7 +72,6 @@ export async function ocupados(timeMin: string, timeMax: string): Promise<Ocupad
 
 type EventoGoogle = {
   id: string;
-  description?: string;
   hangoutLink?: string;
   conferenceData?: { entryPoints?: { entryPointType: string; uri: string }[] };
 };
@@ -83,7 +82,7 @@ export async function criarEvento(params: {
   inicio: string;
   fim: string;
   emailPaciente?: string;
-}): Promise<{ id: string; meet: string | null }> {
+}): Promise<{ id: string; meet: string | null; convidou: boolean }> {
   const convidar = Boolean(params.emailPaciente) && process.env.CONVIDAR_PACIENTE !== "false";
   const query = new URLSearchParams({
     conferenceDataVersion: "1",
@@ -112,16 +111,5 @@ export async function criarEvento(params: {
     evento.hangoutLink ??
     evento.conferenceData?.entryPoints?.find((e) => e.entryPointType === "video")?.uri ??
     null;
-  return { id: evento.id, meet };
-}
-
-/** Acrescenta um texto ao fim da descrição do evento. */
-export async function anotarNoEvento(eventoId: string, texto: string): Promise<void> {
-  const caminho = `/calendars/${encodeURIComponent(calendarId())}/events/${encodeURIComponent(eventoId)}`;
-  const evento = await google<EventoGoogle>(caminho);
-  const descricao = [texto, evento.description ?? ""].filter(Boolean).join("\n\n");
-  await google<EventoGoogle>(`${caminho}?sendUpdates=none`, {
-    method: "PATCH",
-    body: JSON.stringify({ description: descricao }),
-  });
+  return { id: evento.id, meet, convidou: convidar };
 }

@@ -14,15 +14,15 @@ export default function AgendamentoPage() {
     <>
       <header className="border-b border-creme-300 bg-creme">
         <div className="container-site flex h-16 items-center lg:h-20">
-          <Link href="/" className="font-serif text-[22px] font-semibold text-vinho lg:text-[26px]">
+          <Link href="/" className="font-serif text-[24px] font-semibold text-vinho lg:text-[28px]">
             {site.profissional.nome}
           </Link>
         </div>
       </header>
-      <main className="container-site max-w-[760px] py-10 sm:py-16">
+      <main className="container-site max-w-[860px] py-8 sm:py-14">
         <AgendamentoCliente />
       </main>
-      <footer className="border-t border-creme-300 py-8 text-center text-[13px] text-tinta-muted">
+      <footer className="border-t border-creme-300 py-8 text-center text-[14px] text-tinta-suave">
         {site.profissional.nome} · {site.profissional.titulo} · {site.profissional.registro}
       </footer>
     </>

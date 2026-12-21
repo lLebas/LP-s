@@ -14,22 +14,20 @@ npm run build      # build de produção
 
 ## O fluxo
 
-1. A paciente preenche o formulário do topo (ou o do final): nome, WhatsApp, e-mail, procedimento, **dia** e **horário**.
-   - Os dias vêm das regras de `src/content/agenda.ts`.
-   - Ao escolher o dia, o form chama `GET /api/horarios?data=AAAA-MM-DD`, que tira da lista os horários ocupados na Google Agenda.
-2. `POST /api/lead`:
-   - valida com zod; se o honeypot `site` vier preenchido, responde ok e ignora;
-   - confere se o horário é válido pelas regras;
-   - **Google Agenda**: checa o freeBusy (ocupado → 409 "Esse horário acabou de ser ocupado") e cria o evento "Call de avaliação · Nome", com Meet, a paciente como convidada e lembrete de 30 min;
-   - **WhatsApp (Evolution)**: manda o resumo do pedido pro número da Dra. (`WHATSAPP_DESTINO`);
-   - **Webhook** opcional (`LEAD_WEBHOOK_URL`) com o lead em JSON.
-   - Falha na agenda, no WhatsApp ou no webhook **não bloqueia a paciente**: o erro vai pro log.
-3. No navegador: dispara Pixel `Lead` e GA4 `generate_lead`, salva o lead no `sessionStorage` e vai para `/agendamento`.
-4. `/agendamento` (noindex) confirma o pedido e oferece a **ficha de pré-avaliação** ("ganhe prioridade").
-5. `POST /api/ficha`: valida as perguntas obrigatórias e o consentimento de saúde, gera um **PDF** (pdf-lib, A4) e manda como documento pro WhatsApp da Dra. Se o evento existir na agenda, anota "✅ Ficha de pré-avaliação preenchida" na descrição.
+1. **Formulário do topo (único do site)**: nome, WhatsApp, e-mail, "O que você quer cuidar?" e LGPD. Sem dia e horário.
+   Todos os CTAs da página (header, cards, seções, botão flutuante) usam `useIrParaFormulario()`: 3 ondas (vinho, verde e creme) sobem, cobrem a tela, a página pula até o form e as ondas saem pelo topo; depois o form recebe foco e um pulso na borda. Os cards de procedimento já pré-selecionam o select.
+2. `POST /api/lead` → valida, manda a **mensagem 1** pro WhatsApp da Dra. ("🆕 Novo lead… _Escolhendo horário agora…_"), POST opcional no `LEAD_WEBHOOK_URL`. O navegador dispara Pixel `Lead` / GA4 `generate_lead`, salva o lead no `sessionStorage` e vai para `/agendamento`.
+3. `/agendamento` (noindex) oferece 2 caminhos:
+   - **A (recomendado)**: ficha de pré-avaliação em etapas (uma seção por tela, barra de progresso, consentimento de saúde no fim) → dia e horário → Confirmar;
+   - **B**: direto para dia e horário → Confirmar.
+4. `POST /api/agendar` → confere o horário pelas regras e pelo freeBusy (ocupado → 409 e os horários recarregam), cria o evento no Google Agenda (Meet, paciente convidada; título "⭐ PRIORIDADE · Call de avaliação · Nome" quando tem ficha) e manda a **mensagem 2**, numa mensagem só:
+   - com ficha: `sendMedia` com o PDF da ficha e a legenda com os dados, a call, o Meet e "Ficha preenchida ✅ prioridade";
+   - sem ficha: `sendText` com os mesmos dados e "Sem ficha".
    **A ficha não é salva em lugar nenhum** (dado de saúde, LGPD): o PDF é gerado em memória e descartado.
+5. Tela final: "Tudo certo! Sua conversa está marcada para…".
 
-UTMs, `fbclid` e `gclid` da URL ficam no `sessionStorage` e vão junto com o lead (aparecem como "Origem" no WhatsApp e na agenda).
+Falha na agenda, no WhatsApp ou no webhook **não bloqueia a paciente**: só vai pro log.
+UTMs, `fbclid` e `gclid` ficam no `sessionStorage` e aparecem como "Origem" nas mensagens e no evento.
 
 ---
 
@@ -37,30 +35,41 @@ UTMs, `fbclid` e `gclid` da URL ficam no `sessionStorage` e vão junto com o lea
 
 | O quê | Arquivo |
 |---|---|
-| **Todo o texto do site** (hero, seções, FAQ, contatos, endereço, SEO, procedimentos) | `src/content/site.ts` |
-| Mostrar o valor da avaliação ("R$ 37 · 100% abatido…") no form, banner e FAQ | `site.avaliacao.mostrarValor` em `src/content/site.ts` |
+| **Todo o texto do site** (hero, seções, CTAs, FAQ, contatos, endereço, SEO, procedimentos) | `src/content/site.ts` |
+| Fotos da galeria (título, legenda, foto) | `src/content/galeria.ts` |
+| Mostrar o valor da avaliação ("R$ 37 · 100% abatido…") | `site.avaliacao.mostrarValor` em `src/content/site.ts` |
 | Dias, horários, duração, antecedência, feriados bloqueados | `src/content/agenda.ts` |
-| Perguntas da ficha de pré-avaliação | `src/content/ficha.ts` |
-| Mensagem de WhatsApp do lead | `src/app/api/lead/route.ts` |
-| Legenda do PDF / regras da ficha | `src/app/api/ficha/route.ts` |
+| Perguntas da ficha e textos de `/agendamento` | `src/content/ficha.ts` |
+| Mensagem 1 (lead) | `src/app/api/lead/route.ts` |
+| Mensagem 2 (horário + ficha) e título do evento | `src/app/api/agendar/route.ts` |
 | Layout do PDF | `src/lib/pdf.ts` |
-| Cores e fontes | `tailwind.config.ts` |
-| Fotos | `public/images/` (mesmos nomes; os placeholders dizem "Trocar: …") |
+| Cores e fontes | `tailwind.config.ts` (nada de branco: cards e inputs usam `papel` #FFFBF5) |
+| Transição de ondas até o form | `src/lib/irParaFormulario.ts` |
+| Efeitos (borda orgânica, colunas opostas, pôster de pano) | `src/components/efeitos/` |
 
 ### Fotos
 
 | Arquivo | Uso | Formato sugerido |
 |---|---|---|
-| `faixa.jpg` | faixa com "cuidar da pele é cuidar de você" | horizontal, ~1920×1000 |
-| `dra-beatriz.jpg` | foto em arco na seção Sobre | vertical 4:5 |
+| `faixa.jpg` | faixa com "cuidar da pele é cuidar de você" (com parallax) | horizontal, ~1920×1000 |
+| `dra-beatriz.jpg` | Sobre (arco), avatar do hero e OG image | vertical 4:5, rosto no terço de cima |
 | `clinica-1.jpg` … `clinica-6.jpg` | galeria em colunas | vertical 3:4 |
-| `og.jpg` | imagem de compartilhamento (WhatsApp, Instagram etc.) | 1200×630 |
+| `og.jpg` | compartilhamento (gerada pelo `npm run og`) | 1200×630 |
 
-`npm run placeholders` recria os placeholders que estiverem faltando (`-- --forcar` sobrescreve todos).
+- `npm run placeholders` recria os placeholders que faltarem (`-- --forcar` sobrescreve todos).
+- **Trocou a foto da Dra.? Rode `npm run og`** para regenerar a `og.jpg` com a foto nova.
+
+### Efeitos
+
+Os três rodam dentro da própria seção (nada de `position: fixed` na página), pausam o `requestAnimationFrame` fora da tela (IntersectionObserver), usam DPR máximo 1.5 no celular, nunca bloqueiam o scroll e têm fallback estático sem WebGL ou com `prefers-reduced-motion`.
+
+- **Borda orgânica** (`BordaOrganica.tsx` + `FaixaFoto.tsx`): shader WebGL no topo da seção verde do Regenera; a borda sobe "comendo" a foto com a cor verde. Progresso pelo `getBoundingClientRect` da seção. Fallback: onda SVG.
+- **Colunas opostas** (`ColunasOpostas.tsx`): 3 colunas no desktop e 2 no celular, guiadas pelo scroll da página com inércia, com "Beatriz Fonseca" gigante cortado em cima e embaixo. Clique abre a ficha da foto (fecha com ← ou Esc).
+- **Pôster de pano** (`PosterPano.tsx`, adaptado de `referencias/poster-de-pano.html`): cartaz de tecido 13x19; clique amassa, cresce e abre o mapa (`MapaModal.tsx`).
 
 ### Ficha: tipos de pergunta
 
-`texto`, `textarea`, `data`, `numero` (com `unidade`), `simnao` (abre o campo `detalhe` quando "Sim"), `opcoes` (escolha única), `multipla` (várias; `exclusiva: "Nenhuma"` desmarca as outras). `obrigatoria: true` torna a pergunta obrigatória no navegador **e** na API. As perguntas atuais são **de exemplo**: troque pelas da Dra.
+`texto`, `textarea`, `data`, `numero` (com `unidade`), `simnao` (abre o campo `detalhe` quando "Sim"), `opcoes` (escolha única), `multipla` (várias; `exclusiva: "Nenhuma"` desmarca as outras). `obrigatoria: true` vale no navegador **e** na API. As perguntas atuais são **de exemplo**.
 
 ---
 
@@ -109,8 +118,8 @@ O Meet é criado automaticamente (`conferenceDataVersion=1`, `hangoutsMeet`). Se
 ## Testes manuais (mock do Evolution)
 
 ```bash
-# terminal 1: mock da Evolution na porta 8081
-npm run mock:evolution
+npm run mock:evolution   # terminal 1: mock na porta 8081
+npm run dev              # terminal 2
 ```
 
 `.env.local`:
@@ -122,20 +131,10 @@ EVOLUTION_INSTANCE=bia
 WHATSAPP_DESTINO=5561900000000
 ```
 
-```bash
-# terminal 2
-npm run dev
-```
-
-1. Preencha o form com `?utm_source=instagram&utm_medium=cpc&utm_campaign=teste` na URL e envie.
-   No terminal do mock deve aparecer o **sendText** com nome, WhatsApp, link wa.me, e-mail, interesse, "Call: seg, 22/12 às 08h40 (20 min)", Meet (ou o aviso de marcar manualmente) e a origem.
-2. Em `/agendamento`, clique em "Preencher a ficha", responda e envie.
-   No mock aparece o **sendMedia** com a legenda, e o PDF fica salvo em `.mock-evolution/ficha-nome-data.pdf`. Abra e confira cabeçalho, caixa da paciente, seções, quebras de página e rodapé.
-3. Casos para conferir:
-   - `GET /api/horarios?data=` de uma quarta, de um dia bloqueado (`2026-12-25`) e de hoje (sem horários com menos de 3h de antecedência);
-   - honeypot: `POST /api/lead` com `"site":"x"` responde `ok` e não manda nada;
-   - horário fora da regra → `409`;
-   - ficha sem a pergunta obrigatória → `400`; sem `consentimentoSaude: true` → `400`.
+1. Abra `/?utm_source=instagram&utm_medium=cpc&utm_campaign=teste` e envie o form → no mock aparece a **mensagem 1** ("🆕 Novo lead (site)").
+2. Em `/agendamento`, caminho **B** → escolha dia e horário → Confirmar → mock mostra o **sendText** com "Sem ficha".
+3. Envie de novo e vá pelo caminho **A** (ficha) → mock mostra o **sendMedia** com a legenda de prioridade; o PDF fica em `.mock-evolution/ficha-nome-data.pdf`.
+4. Casos: `/api/horarios?data=` de uma quarta, de `2026-12-25` e de hoje (sem horários a menos de 3h); honeypot (`"site":"x"`) responde `ok` sem enviar nada; horário fora da regra → `409`; ficha sem obrigatória ou sem `consentimentoSaude: true` → `400`.
 
 ---
 
@@ -144,20 +143,25 @@ npm run dev
 ```
 src/
   app/
-    page.tsx               landing (ordem das seções + JSON-LD)
-    agendamento/page.tsx   confirmação + ficha (noindex)
-    api/horarios|lead|ficha/route.ts
-  components/              seções, LeadForm, FichaForm, efeitos
-  content/                 site.ts · agenda.ts · ficha.ts  ← editar aqui
+    page.tsx               landing (ordem e ritmo de cores das seções + JSON-LD)
+    agendamento/page.tsx   ficha em etapas + dia/horário (noindex)
+    api/horarios|lead|agendar/route.ts
+  components/              seções, LeadForm, BotaoAgendar, Transicao, MapaModal
+    efeitos/               BordaOrganica, FaixaFoto, ColunasOpostas, PosterPano
+    agendamento/           EscolhaHorario, CampoFicha
+  content/                 site.ts · galeria.ts · agenda.ts · ficha.ts  ← editar aqui
   lib/
     agenda.ts              slotsDoDia, proximosDias, inicioISO/fimISO, rotuloDia, rotuloCompleto
-    google.ts              OAuth (refresh token) · ocupados · criarEvento · anotarNoEvento
+    google.ts              OAuth (refresh token) · ocupados · criarEvento
+    irParaFormulario.ts    transição de ondas até o form (useIrParaFormulario)
+    efeitos.ts             rAF só na tela, DPR, detecção de WebGL
     evolution.ts           sendText / sendMedia (só loga sem env)
     pdf.ts                 ficha em PDF (pdf-lib)
     schemas.ts             validações zod (cliente e servidor)
     tracking.ts            UTMs, sessionStorage, Pixel/GA
 scripts/
   gerar-placeholders.mjs   imagens "Trocar: …"
+  gerar-og.mjs             og.jpg a partir da foto da Dra.
   mock-evolution.mjs       mock local da Evolution API
 ```
 

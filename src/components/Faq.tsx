@@ -1,4 +1,6 @@
 import { site } from "@/content/site";
+import { BotaoAgendar } from "@/components/BotaoAgendar";
+import { linkWhatsapp } from "@/lib/format";
 
 export function respostasFaq() {
   const { faq, avaliacao } = site;
@@ -10,18 +12,18 @@ export function respostasFaq() {
 }
 
 export function Faq() {
-  const { faq } = site;
+  const { faq, ctas, contato } = site;
   const itens = respostasFaq();
   return (
-    <section id="duvidas" className="bg-creme-200/60 py-20 lg:py-28">
+    <section id="duvidas" className="bg-creme-200 py-16 lg:py-24">
       <div className="container-site grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
         <div className="reveal">
           <p className="rotulo">{faq.rotulo}</p>
-          <h2 className="titulo-secao mt-3">{faq.titulo}</h2>
-          <p className="mt-4 text-tinta-suave">
+          <h2 className="titulo-secao mt-3 text-tinta">{faq.titulo}</h2>
+          <p className="mt-4 text-[16px] text-tinta-suave">
             Ficou alguma dúvida?{" "}
             <a
-              href={`https://wa.me/${site.contato.whatsapp}?text=${encodeURIComponent(site.contato.whatsappMensagem)}`}
+              href={linkWhatsapp(contato.whatsapp, contato.whatsappMensagem)}
               target="_blank"
               rel="noopener noreferrer"
               className="font-semibold text-vinho underline underline-offset-4"
@@ -30,12 +32,13 @@ export function Faq() {
             </a>
             .
           </p>
+          <BotaoAgendar className="mt-8 hidden lg:inline-flex">{ctas.faq}</BotaoAgendar>
         </div>
 
         <div className="reveal grid gap-3">
           {itens.map((item) => (
             <details key={item.id} className="card group px-6 py-1">
-              <summary className="flex cursor-pointer items-center justify-between gap-6 py-4 font-serif text-[22px] leading-snug text-tinta">
+              <summary className="flex cursor-pointer items-center justify-between gap-6 py-4 text-[17px] font-semibold leading-snug text-tinta">
                 {item.pergunta}
                 <span
                   aria-hidden="true"
@@ -44,9 +47,10 @@ export function Faq() {
                   +
                 </span>
               </summary>
-              <p className="pb-5 leading-relaxed text-tinta-suave">{item.resposta}</p>
+              <p className="pb-5 text-[16px] leading-relaxed text-tinta-suave">{item.resposta}</p>
             </details>
           ))}
+          <BotaoAgendar className="mt-4 justify-self-start lg:hidden">{ctas.faq}</BotaoAgendar>
         </div>
       </div>
     </section>

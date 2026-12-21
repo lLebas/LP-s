@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { site } from "@/content/site";
 import { LeadForm } from "@/components/LeadForm";
 
@@ -5,7 +6,7 @@ function Provas({ className = "" }: { className?: string }) {
   return (
     <ul className={`flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-x-6 ${className}`}>
       {site.hero.provas.map((p) => (
-        <li key={p} className="flex items-center gap-2.5 text-[14px] font-medium text-tinta-suave">
+        <li key={p} className="flex items-center gap-2.5 text-[15px] font-medium text-tinta-suave">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-verde-claro text-verde">
             <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" fill="none" aria-hidden="true">
               <path d="M2 6.2 4.6 8.8 10 3.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -18,49 +19,90 @@ function Provas({ className = "" }: { className?: string }) {
   );
 }
 
-export function Hero() {
+/** Título que entra palavra por palavra (blur → nítido). */
+function TituloAnimado() {
   const { hero } = site;
+  let i = 0;
+  const palavras = (texto: string, classe = "") =>
+    texto.split(" ").map((p) => {
+      const atraso = i++ * 110;
+      return (
+        <span key={`${p}-${atraso}`} className={`palavra ${classe}`} style={{ "--atraso": `${atraso}ms` } as React.CSSProperties}>
+          {p}
+          {"\u00A0"}
+        </span>
+      );
+    });
   return (
-    <section id="inicio" className="relative overflow-hidden pb-14 pt-20 lg:pb-24 lg:pt-32">
-      {/* manchas suaves de fundo */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute -right-40 -top-40 h-[520px] w-[520px] rounded-full bg-rose/30 blur-3xl" />
-        <div className="absolute -left-40 top-1/2 h-[420px] w-[420px] rounded-full bg-verde-claro/70 blur-3xl" />
-      </div>
+    <h1 className="text-[40px] leading-[1.04] text-tinta lg:text-[72px] lg:leading-[0.98]">
+      <span className="sr-only">{`${hero.tituloLinha1} ${hero.tituloLinha2} ${hero.tituloDestaque}`}</span>
+      <span aria-hidden="true">
+        {palavras(hero.tituloLinha1)}
+        <br />
+        {palavras(hero.tituloLinha2)}
+        {palavras(hero.tituloDestaque, "font-serif italic text-terracota")}
+      </span>
+    </h1>
+  );
+}
 
-      <div className="container-site grid gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16">
+export function Hero() {
+  const { hero, profissional } = site;
+  return (
+    <section
+      id="inicio"
+      className="relative overflow-hidden pb-12 pt-[76px] lg:pb-24 lg:pt-32"
+      style={{
+        background:
+          "radial-gradient(70% 60% at 100% 0%, rgba(233,184,188,.15) 0%, rgba(233,184,188,.08) 45%, rgba(233,184,188,0) 75%), #FDF6EC",
+      }}
+    >
+      <div className="container-site grid gap-5 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full bg-verde-claro px-3.5 py-1.5 text-[12px] font-semibold text-verde sm:text-[13px]">
-            <span className="h-1.5 w-1.5 rounded-full bg-verde" aria-hidden="true" />
-            {hero.selo}
-          </p>
+          {/* avatar + selo */}
+          <div className="sobe-suave flex items-center gap-3">
+            <Image
+              src={profissional.foto}
+              alt=""
+              width={56}
+              height={56}
+              priority
+              className="h-14 w-14 shrink-0 rounded-full border-2 border-papel object-cover shadow-[0_4px_14px_-6px_rgba(43,26,28,0.5)]"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-[14px] font-semibold text-tinta">{hero.avatarLegenda}</p>
+              <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-verde-claro px-2.5 py-0.5 text-[12.5px] font-semibold text-verde">
+                <span className="h-1.5 w-1.5 rounded-full bg-verde" aria-hidden="true" />
+                {hero.selo}
+              </p>
+            </div>
+          </div>
 
-          <h1 className="mt-4 text-[40px] leading-[1.02] lg:mt-6 lg:text-[72px] lg:leading-[0.98]">
-            {hero.tituloLinha1}
-            <br />
-            {hero.tituloLinha2} <em className="font-serif italic text-terracota">{hero.tituloDestaque}</em>
-          </h1>
+          <div className="mt-4 lg:mt-7">
+            <TituloAnimado />
+          </div>
 
-          <p className="mt-3 text-[16px] leading-relaxed text-tinta-suave lg:hidden">{hero.fraseMobile}</p>
-
-          <p className="mt-6 hidden max-w-[34rem] text-lg leading-relaxed text-tinta-suave lg:block">
+          <p className="mt-6 hidden max-w-[34rem] text-[18px] leading-relaxed text-tinta-suave lg:block">
             {hero.subtitulo}
           </p>
 
           <div className="mt-8 hidden lg:block">
             <a href="#protocolo" className="btn-outline">
               {hero.botaoSecundario}
+              <span className="seta" aria-hidden="true">
+                ↓
+              </span>
             </a>
           </div>
 
           <Provas className="mt-10 hidden lg:flex" />
         </div>
 
-        <div id="agendar">
-          <LeadForm id="form-hero" />
+        <div className="entra-direita">
+          <LeadForm />
         </div>
 
-        <Provas className="lg:hidden" />
+        <Provas className="mt-2 lg:hidden" />
       </div>
     </section>
   );

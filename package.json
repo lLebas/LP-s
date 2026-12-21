@@ -8,10 +8,11 @@
     "start": "next start",
     "lint": "next lint",
     "placeholders": "node scripts/gerar-placeholders.mjs",
-    "mock:evolution": "node scripts/mock-evolution.mjs"
+    "mock:evolution": "node scripts/mock-evolution.mjs",
+    "og": "node scripts/gerar-og.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/manrope": "^5.1.1",
+    "@fontsource-variable/inter": "^5.3.2",
     "@fontsource/cormorant-garamond": "^5.1.0",
     "@hookform/resolvers": "^3.10.0",
     "next": "^15.5.0",

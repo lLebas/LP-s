@@ -5,19 +5,21 @@ export function Footer() {
   const { profissional, contato, endereco, footer } = site;
   return (
     <footer className="bg-vinho-escuro text-creme">
-      <div className="container-site grid gap-12 py-16 lg:grid-cols-[1fr_1fr_1.3fr] lg:py-20">
+      <div className="container-site grid gap-12 py-16 md:grid-cols-3 lg:py-20">
         <div>
-          <p className="font-serif text-3xl font-semibold">{profissional.nome}</p>
-          <p className="mt-2 text-[14px] text-creme/70">
+          <p className="font-serif text-[32px] font-semibold leading-tight">{profissional.nome}</p>
+          <p className="mt-2 text-[15px] text-creme/80">
             {profissional.titulo} · {profissional.registro}
           </p>
-          <p className="text-[14px] text-creme/70">{profissional.formacao}</p>
-          <p className="mt-6 font-serif text-xl italic text-rose">Pele saudável, resultado natural.</p>
+          <p className="text-[15px] text-creme/80">{profissional.formacao}</p>
+          <p className="mt-6 font-serif text-[28px] font-semibold italic leading-tight text-rose">
+            Pele saudável, resultado natural.
+          </p>
         </div>
 
         <div className="text-[15px]">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-rose">Contato</p>
-          <ul className="mt-4 grid gap-2.5 text-creme/85">
+          <p className="rotulo-claro">Contato</p>
+          <ul className="mt-4 grid gap-2.5 text-creme/90">
             <li>
               <a
                 className="hover:text-creme hover:underline"
@@ -43,40 +45,30 @@ export function Footer() {
                 @{contato.instagram}
               </a>
             </li>
-            <li className="text-creme/70">{contato.pagamento}</li>
+            <li className="text-creme/80">{contato.pagamento}</li>
           </ul>
+        </div>
 
-          <p className="mt-8 text-xs font-semibold uppercase tracking-[0.18em] text-rose">Endereço</p>
-          <address className="mt-4 not-italic text-creme/85">
-            {endereco.linha1}
+        <div className="text-[15px]">
+          <p className="rotulo-claro">Endereço</p>
+          <address className="mt-4 not-italic leading-relaxed text-creme/90">
+            {endereco.completo}
             <br />
-            {endereco.cidade}-{endereco.uf}, {endereco.cep}
-            <br />
-            <span className="text-creme/70">{endereco.observacao}</span>
+            <span className="text-creme/80">{endereco.observacao}</span>
           </address>
           <a
             href={endereco.mapsLink}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 inline-block text-[14px] font-semibold text-rose underline-offset-4 hover:underline"
+            className="mt-3 inline-block font-semibold text-rose underline-offset-4 hover:underline"
           >
             Abrir no Google Maps →
           </a>
         </div>
-
-        <div className="overflow-hidden rounded-card border border-creme/10 bg-vinho">
-          <iframe
-            title={`Mapa: ${endereco.linha1}, ${endereco.cidade}`}
-            src={endereco.mapsEmbed}
-            className="h-[280px] w-full border-0 lg:h-full lg:min-h-[300px]"
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-          />
-        </div>
       </div>
 
-      <div className="border-t border-creme/10">
-        <div className="container-site flex flex-col gap-3 py-6 text-[12.5px] text-creme/60 md:flex-row md:items-center md:justify-between">
+      <div className="border-t border-creme/15">
+        <div className="container-site flex flex-col gap-3 py-6 text-[13px] text-creme/75 md:flex-row md:items-center md:justify-between">
           <p>{footer.aviso}</p>
           <p className="shrink-0">
             © {new Date().getFullYear()} {profissional.nome}

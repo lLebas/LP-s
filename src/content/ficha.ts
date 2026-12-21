@@ -110,19 +110,35 @@ export const ficha: SecaoFicha[] = [
   },
 ];
 
+/** Textos da página /agendamento (ficha + escolha de horário). */
 export const fichaTextos = {
-  card: {
-    rotulo: "Quer ser atendida mais rápido?",
-    titulo: "Preencha a ficha de pré-avaliação e ganhe prioridade.",
-    botao: "Preencher a ficha (3 min)",
+  topo: (primeiroNome: string) => `Oi, ${primeiroNome}! Falta só escolher o horário da sua conversa de 20 min.`,
+  caminhoFicha: {
+    selo: "Recomendado",
+    titulo: "Preencher a ficha (3 min) e ganhar prioridade",
+    texto: "Respondendo agora, a Dra. Beatriz já chega na conversa conhecendo o seu caso.",
+  },
+  caminhoDireto: {
+    titulo: "Agora não, só quero marcar o horário",
+    texto: "Você escolhe o dia e o horário e pronto.",
   },
   titulo: "Ficha de pré-avaliação",
-  intro: "Suas respostas vão direto para a Dra. Beatriz e ajudam a aproveitar melhor a sua conversa.",
+  intro: "Suas respostas vão direto para a Dra. Beatriz e não ficam guardadas no site.",
   consentimento:
     "Autorizo o envio destas informações de saúde à Dra. Beatriz Fonseca exclusivamente para a minha avaliação e atendimento (LGPD, art. 11). Elas não são armazenadas no site.",
-  botao: "Enviar ficha e priorizar meu atendimento",
-  enviando: "Enviando…",
-  sucessoTitulo: "Ficha enviada! Seu atendimento está priorizado.",
-  sucessoTexto: "A Dra. Beatriz já recebeu suas respostas e vai falar com você pelo WhatsApp.",
-  erro: "Não conseguimos enviar a ficha agora. Tente de novo em instantes.",
+  voltar: "Voltar",
+  continuar: "Continuar",
+  horarioTitulo: "Escolha o dia e o horário",
+  horarioTexto: "Conversa de 20 minutos. Só aparecem os horários livres.",
+  semHorarios: "Sem horários livres neste dia. Tente outro dia.",
+  escolhaDia: "Escolha um dia pra ver os horários.",
+  confirmar: "Confirmar meu horário",
+  confirmando: "Confirmando…",
+  erroOcupado: "Esse horário acabou de ser ocupado. Escolha outro, por favor.",
+  erro: "Não conseguimos confirmar agora. Tente de novo em instantes ou chame no WhatsApp.",
+  fimTitulo: "Tudo certo!",
+  fimTexto: (quando: string, convite: boolean) =>
+    `Sua conversa está marcada para ${quando}.${convite ? " O convite chegou no seu e-mail e a" : " A"} Dra. Beatriz confirma pelo WhatsApp.`,
+  fimPrioridade: "Sua ficha foi enviada: seu atendimento está priorizado.",
+  voltarSite: "Voltar ao site",
 };
